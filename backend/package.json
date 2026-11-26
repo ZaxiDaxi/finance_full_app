@@ -1,0 +1,34 @@
+{
+  "name": "final-project-financial-tracker",
+  "version": "1.0.0",
+  "description": "MoneyWise personal finance tracker backend",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "dev:full": "node scripts/dev.mjs",
+    "db:schema": "node scripts/database.mjs schema",
+    "db:seed": "node scripts/database.mjs seed",
+    "db:setup": "node scripts/database.mjs setup",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.4",
+    "jsonwebtoken": "^9.0.3",
+    "mysql2": "^3.24.6",
+    "validator": "^13.15.35"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14"
+  }
+}
