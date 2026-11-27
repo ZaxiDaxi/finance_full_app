@@ -1,440 +1,142 @@
-# MoneyWise API Progress and Endpoint Guide
+# MoneyWise frontend API guide
 
-This document describes the API routes currently implemented in the project. It is intended to help teammates understand what works, which routes require authentication, and what remains to be built.
+Use `/api` as the base path, or `http://localhost:3000/api` when calling the development backend directly. Paths below are relative to that base unless marked otherwise. The existing [frontend API client](../frontend/src/lib/api.js) adds the base path, JSON content type, bearer token and cookie credentials.
 
-## Base URL
-
-```text
-http://localhost:3000
+```js
+const { data: balance } = await apiRequest("/balance");
 ```
 
-Requests with a JSON body must include:
+Protected requests identify the user from `Authorization: Bearer <token>`. Omit the user ID from request bodies. Dates use `YYYY-MM-DD`. Monetary totals and record amounts in responses are decimal strings such as `"150.00"`. IDs are numbers.
 
-```http
-Content-Type: application/json
-```
+## Session
 
-Protected endpoints must also include the JWT returned by login:
-
-```http
-Authorization: Bearer YOUR_TOKEN_HERE
-```
-
-## Endpoint tree
-
-```text
-http://localhost:3000
-|
-|-- GET  /                         Public: server health message
-|-- GET  /tables                   Public: list database tables (development utility)
-|
-`-- /api
-    |
-    |-- /auth
-    |   |-- POST /register         Public: create an account
-    |   |-- POST /login            Public: verify credentials and receive a JWT
-    |   |-- POST /refresh          Exchange the refresh cookie for a fresh JWT
-    |   `-- GET  /me               Protected: current user from the JWT
-    |
-    |-- /users
-    |   |-- GET /users             Public: list all users without password hashes
-    |   `-- GET /users/me          Protected: current user's database record
-    |
-    |-- /categories
-    |   |-- GET /categories        Protected: categories owned by current user
-    |   `-- GET /seedCategories    Public: global categories (`user_id IS NULL`)
-    |
-    `-- /income
-        |-- GET  /income            Protected: current user's incomes with category names
-        |-- POST /income            Protected: create income for current user
-        |-- GET  /incomes           Protected: all users' incomes (needs review)
-        |-- POST /income/category   Protected: create a personal income category
-        `-- GET  /income/categories Protected: available global and personal income categories
-```
-
-## Progress summary
-
-| Area | Status | Notes |
+| Method and path | Credentials and body | Success response |
 | --- | --- | --- |
-| Registration | Implemented | Passwords are hashed with bcrypt cost factor 12 |
-| Login | Implemented | Returns an HS256 JWT; default lifetime is 3,600 seconds |
-| Authentication middleware | Implemented | Validates the JWT and loads the current user into `req.user` |
-| Current-user lookup | Implemented | Available through `/api/auth/me` and `/api/users/me` |
-| Public user list | Implemented | Does not return password hashes |
-| Category reads | Implemented | Global, personal, and income-specific reads exist |
-| Create income category | Implemented | Creates an `income` category for the current user |
-| Create income | Implemented | Validates input, category type, and category ownership |
-| Read current user's incomes | Implemented | Uses a SQL join to include the category name |
-| Update/delete income | Not implemented | No `PUT`, `PATCH`, or `DELETE` routes yet |
-| Expenses | Not implemented | Database table exists, but no routes/controllers exist |
-| Savings goals | Not implemented | Database table exists, but no routes/controllers exist |
-| Savings allocations | Not implemented | Database table exists, but no routes/controllers exist |
-| Logout/revocation | Not implemented | Client can discard its token; server-side revocation does not exist |
+| POST `/auth/register` | Public. Send `username`, `email`, `password` | 201, `{ user }`. Log in next. |
+| POST `/auth/login` | Public. Send `email`, `password` | 200, `{ token, tokenType, expiresIn, user }`. Sets the refresh cookie. |
+| POST `/auth/refresh` | Refresh cookie, empty body | 200, `{ token, tokenType, expiresIn }`. Rotates the cookie. |
+| GET `/auth/me` | Bearer token | 200, `{ user }` |
+| POST `/auth/logout` | Bearer token and refresh cookie, empty body | 200, `{ message }`. Clears the cookie. |
 
-## Recommended testing order
+The session user contains `userId`, `username`, and `email`. Token lifetime is in seconds. For direct browser requests use `credentials: "include"` so login, refresh and logout can exchange the HttpOnly cookie. The frontend client retries a protected request once after refreshing an expired token.
 
-```text
-Register
-   |
-   v
-Login and copy token
-   |
-   v
-Check /api/auth/me
-   |
-   v
-List available income categories
-   |
-   +--> Use an existing category ID
-   |
-   `--> Or create a personal income category
-              |
-              v
-Create income using the category ID
-   |
-   v
-Get current user's incomes with populated category information
-```
+## Balance
 
-## Authentication endpoints
-
-### Register
-
-```http
-POST /api/auth/register
-```
-
-Authentication: not required.
-
-Request:
+**GET `/balance`** returns the signed-in user’s totals. Income and expense totals include both pending and cleared records. Savings includes allocations on active and completed goals. Available balance equals income minus expenses minus savings.
 
 ```json
 {
-  "username": "income_test",
-  "email": "income_test@example.com",
-  "password": "Password123!"
-}
-```
-
-Rules:
-
-- `username`, `email`, and `password` are required strings.
-- Username is limited to 50 characters.
-- Email is normalized to lowercase, validated, and limited to 254 characters.
-- Username and email must be unique.
-- Password must contain at least 8 characters and cannot exceed bcrypt's 72-byte limit.
-- The password is never stored directly; its bcrypt hash is stored.
-
-Success: `201 Created`.
-
-```json
-{
-  "user": {
-    "userId": 3,
-    "username": "income_test",
-    "email": "income_test@example.com"
-  }
-}
-```
-
-### Login
-
-```http
-POST /api/auth/login
-```
-
-Authentication: not required.
-
-Request:
-
-```json
-{
-  "email": "income_test@example.com",
-  "password": "Password123!"
-}
-```
-
-Success: `200 OK`.
-
-```json
-{
-  "token": "JWT_VALUE",
-  "tokenType": "Bearer",
-  "expiresIn": 3600,
-  "user": {
-    "userId": 3,
-    "username": "income_test",
-    "email": "income_test@example.com"
-  }
-}
-```
-
-Use the returned token on protected requests:
-
-```http
-Authorization: Bearer JWT_VALUE
-```
-
-### Get the authenticated user
-
-```http
-GET /api/auth/me
-```
-
-Authentication: required.
-
-This route returns the user loaded by the authentication middleware:
-
-```json
-{
-  "user": {
-    "userId": 3,
-    "username": "income_test",
-    "email": "income_test@example.com"
-  }
-}
-```
-
-## User endpoints
-
-### List all users
-
-```http
-GET /api/users
-```
-
-Authentication: not required.
-
-Returns `id`, `username`, `email`, and `created_at` for every user. Password hashes are excluded.
-
-### Get the current user's database record
-
-```http
-GET /api/users/me
-```
-
-Authentication: required.
-
-Returns the database record associated with `req.user.userId`. This overlaps with `/api/auth/me`, but the response shape is different: this endpoint returns `count` and a `data` array.
-
-## Category endpoints
-
-### List current user's categories
-
-```http
-GET /api/categories
-```
-
-Authentication: required.
-
-Returns only categories where `user_id` equals the authenticated user's ID. It does not include global categories.
-
-### List global seed categories
-
-```http
-GET /api/seedCategories
-```
-
-Authentication: not required.
-
-Returns categories where `user_id IS NULL`. The current route uses a capital `C`, so the URL should be copied exactly.
-
-### Create a personal income category
-
-```http
-POST /api/income/category
-```
-
-Authentication: required.
-
-Request:
-
-```json
-{
-  "name": "Freelance"
-}
-```
-
-Behavior:
-
-- Gets `user_id` from the JWT instead of the request body.
-- Sets `category_type` to `income` automatically.
-- Rejects an empty name or a name longer than 100 characters.
-- Prevents duplicate income-category names for the same user, ignoring letter case.
-
-Success: `201 Created`.
-
-```json
-{
-  "message": "Income category created successfully",
+  "message": "Balance retrieved successfully",
   "data": {
-    "id": 9,
-    "userId": 3,
-    "name": "Freelance",
-    "categoryType": "income"
+    "total_income": "1200.00",
+    "total_expenses": "200.00",
+    "total_savings": "150.00",
+    "available_balance": "850.00"
   }
 }
 ```
 
-### List categories available for income creation
+Refresh this endpoint after a successful transaction edit, goal allocation or funded goal deletion. An allocation moves money from available balance to savings. It does not create an expense.
 
-```http
-GET /api/income/categories
+## Savings goals
+
+All four routes require a bearer token. Use the numeric goal ID for edits and deletion. The goal name maps to `title`, the due date to `target_date`, and progress to `current_savings / target_amount`. The API has no emoji field.
+
+| Method and path | Request | Success response |
+| --- | --- | --- |
+| GET `/saving-goals` | Empty body | 200, `{ message, data: Goal[] }`. Empty list is `[]`. |
+| POST `/saving-goals` | Required `title`, `target_amount`. Optional `description`, `target_date`, `initial_amount` | 201, `{ message, data: Goal }` |
+| PATCH `/saving-goals/:id` | One or more of `title` (alias `name`), `description`, `target_date`, `allocation_amount` | 200, `{ message, data: Goal }` |
+| DELETE `/saving-goals/:id` | Empty body for initial request. Confirmation body below. | 200, `{ message, data: { id, transferred_amount } }` |
+
+**Create.** Send monetary inputs as JSON numbers with at most two decimal places. The title must be nonempty and at most 150 characters. The target must be positive. The opening allocation defaults to zero and must fit both the target and the available balance.
+
+```json
+{
+  "title": "Buy a laptop",
+  "target_amount": 2000,
+  "target_date": "2027-06-01",
+  "initial_amount": 150
+}
 ```
 
-Authentication: required.
+Example create response. GET and PATCH use the same goal fields.
 
-Returns both:
-
-- Global income categories where `user_id IS NULL`.
-- Personal income categories owned by the authenticated user.
-
-The frontend should display `name` to the user and submit the associated `id` as `categoryId` when creating income.
-
-## Income endpoints
-
-### Create income
-
-```http
-POST /api/income
+```json
+{
+  "message": "Saving goal created successfully",
+  "data": {
+    "id": 2,
+    "user_id": 1,
+    "title": "Buy a laptop",
+    "description": null,
+    "target_amount": "2000.00",
+    "target_date": "2027-06-01",
+    "status": "active",
+    "created_at": "2026-11-27 05:03:58",
+    "current_savings": "150.00"
+  }
+}
 ```
 
-Authentication: required.
+**Edit or fund.** Send only the fields being changed. Use `null` to clear the description or due date. The target amount is set at creation. To contribute $50 to goal 2, send `{"allocation_amount":50}` to `PATCH /saving-goals/2`. The example goal would return `"current_savings":"200.00"`. Contributions must be positive and fit both the remaining target and available balance. Reaching the target sets `status` to `completed`. A rejected contribution returns 400 and rolls back any edits sent with it. Each successful contribution adds money again, so avoid submitting a pending request twice.
 
-Request:
+**Delete and confirm.** Send DELETE when the user chooses Delete. A goal with no reserved funds is deleted immediately. A funded goal returns 409 and stays intact:
+
+```json
+{
+  "code": "TRANSFER_CONFIRMATION_REQUIRED",
+  "error": "Transfer the saved money back to your available balance and delete this goal?",
+  "data": { "id": 2, "current_savings": "150.00" }
+}
+```
+
+On confirmation, repeat DELETE with `{"transfer_to_balance":true}`. On cancel, dismiss the dialog. Sending `false` also leaves a funded goal intact and returns 409. On success, remove the card and refresh the balance. The current frontend client exposes only HTTP status and message on errors. To display the exact amount from this 409, preserve the parsed error body in the client or reload the goal list.
+
+## Income and expenses
+
+All transaction routes require a bearer token. In the table, replace `{type}` with `income` or `expense`.
+
+| Method and path | Behavior | Success response |
+| --- | --- | --- |
+| GET `/{type}` | List the user’s records newest transaction date first. Optional query parameters `categoryId`, `startDate`, `endDate` | 200, `{ message, count, data: Record[] }` |
+| GET `/{type}/:id` | Read one owned record | 200, `{ message, data: Record }` |
+| POST `/{type}` | Create a record | 201, `{ message, data: Record }` |
+| PATCH `/{type}/:id` | Send only fields being changed | 200, `{ message, data: Record }` |
+| DELETE `/{type}/:id` | Delete an owned record | 200 with a success `message` |
+| GET `/expenses` | Alias for the current user’s expense list | 200, same as GET `/expense` |
+| GET `/incomes` | Returns raw income rows across **all accounts**. Use singular `/income` for personal screens. | 200, `{ message, count, data }` |
+
+Create income with an ID from GET `/income/categories`. For expenses, use an expense category and replace `incomeDate` with `expenseDate`.
 
 ```json
 {
   "categoryId": 9,
   "title": "Website project",
-  "description": "Payment for a freelance project",
   "amount": 350.50,
+  "incomeDate": "2026-11-27",
+  "description": "Freelance payment",
   "status": "cleared"
 }
 ```
 
-Required fields:
+Category ID, title, amount and transaction date are required on create. Titles allow up to 150 characters. Amounts must be positive with at most eight integer digits and two decimal places. Status accepts `pending` (default) or `cleared`. For date filters, the start and end dates are inclusive.
 
-| Field | Required | Rules |
+The joined record exposes `id`, `user_id`, `title`, `description`, `amount`, `status`, `category_id`, `category_name`, `category_type`, and `income_date` or `expense_date`. Read the snake_case response fields even though write requests use camelCase.
+
+## Categories, users and utilities
+
+| Method and path | Access and behavior | Success response |
 | --- | --- | --- |
-| `categoryId` | Yes | Positive integer; must be an available income category |
-| `title` | Yes | Non-empty string; maximum 150 characters |
-| `description` | No | Must be a string when supplied |
-| `amount` | Yes | Greater than zero; maximum two decimal places |
-| `status` | No | `pending` or `cleared`; defaults to `pending` |
+| GET `/income/categories`, GET `/expense/categories` | Protected. Global and personal categories available for that transaction type | 200, `{ message, count, data }`. Rows contain `id, user_id, name, category_type`. |
+| POST `/income/category`, POST `/expense/category` | Protected. Send `{"name":"Freelance"}`. Names allow up to 100 characters. | 201, `{ message, data: { id, userId, name, categoryType } }` |
+| GET `/categories` | Protected. Personal categories across both types | 200, `{ message, count, data }` |
+| GET `/seedCategories` | Public. Global categories | 200, `{ message, count, data }` |
+| GET `/users` | Public. All users | 200, `{ message, count, data }`. Rows contain `id, username, email, created_at`. |
+| GET `/users/me` | Protected. Current user’s database record | 200, same envelope as `/users`, including the array |
+| GET `/` (outside /api) | Public. Server check | 200, plain text `Hello World!` |
+| GET `/tables` (outside /api) | Public. Database utility | 200, raw JSON array from MySQL `SHOW TABLES` |
 
-The client does not send `userId` or `incomeDate`:
+## Handling errors
 
-- `user_id` comes from the verified JWT.
-- `income_date` is assigned with SQL `CURRENT_DATE` when the record is inserted.
-
-The selected category must have `category_type = 'income'` and must either be global or belong to the authenticated user.
-
-Success: `201 Created`. The returned record includes `category_id`, `category_name`, and `category_type` through a SQL join.
-
-### List the current user's incomes
-
-```http
-GET /api/income
-```
-
-Authentication: required.
-
-Returns only incomes belonging to the authenticated user, newest first. It joins `incomes.category_id` with `categories.id` so the response includes readable category information:
-
-```json
-{
-  "message": "Income fetched successfully",
-  "count": 1,
-  "data": [
-    {
-      "id": 1,
-      "user_id": 3,
-      "title": "Website project",
-      "description": "Payment for a freelance project",
-      "amount": "350.50",
-      "income_date": "2026-11-21",
-      "status": "cleared",
-      "category_id": 9,
-      "category_name": "Freelance",
-      "category_type": "income"
-    }
-  ]
-}
-```
-
-MySQL may return a `DECIMAL` value such as `amount` as a string. This preserves decimal precision.
-
-### List all incomes
-
-```http
-GET /api/incomes
-```
-
-Authentication: required.
-
-Current behavior: returns every income row from every user.
-
-> Review before production: any authenticated user can currently see other users' incomes through this endpoint. It should be removed, restricted to an administrator, or changed to filter by `req.user.userId`.
-
-## Utility endpoints
-
-### Root message
-
-```http
-GET /
-```
-
-Authentication: not required. Returns `Hello World!`.
-
-### List database tables
-
-```http
-GET /tables
-```
-
-Authentication: not required.
-
-This is a development utility that runs `SHOW TABLES`.
-
-> Review before production: database structure should generally not be exposed through a public endpoint. Remove this route or protect it before deployment.
-
-## Common status codes
-
-| Code | Meaning in this API |
-| --- | --- |
-| `200` | Successful read or login |
-| `201` | Account, category, or income created successfully |
-| `400` | Missing or invalid request data |
-| `401` | Bearer token missing, invalid, or expired; or login credentials invalid |
-| `409` | Duplicate account or category |
-| `500` | Unexpected server or database error |
-
-## Current data relationships
-
-```text
-users
-  |--< categories
-  |       `-- category_type: income or expense
-  |
-  |--< incomes >-- categories
-  |       `-- income.category_id identifies Salary, Freelance, etc.
-  |
-  |--< expenses >-- categories
-  |
-  `--< savings_goals
-            `--< savings_allocations
-```
-
-Legend: `A --< B` means one record in A can be related to many records in B.
-
-## Known cleanup items
-
-- Decide whether both `/api/auth/me` and `/api/users/me` are needed.
-- Secure or remove `GET /api/incomes` because it exposes all users' income records to any authenticated user.
-- Secure or remove the public `GET /tables` development endpoint.
-- Consider changing `/api/seedCategories` to lowercase REST-style naming, such as `/api/categories/global`.
-- Add update and delete income endpoints with ownership checks.
-- Add expense and savings controllers/routes.
-- Add automated API tests; the project currently has no test suite.
-- Keep this document updated whenever a route or request format changes.
+Read the HTTP status and the JSON `error` string. A 400 indicates invalid input, including insufficient funds. A 401 means invalid credentials or an invalid or expired session. An owned-record lookup can return 404 when the ID is missing or belongs to another user. A 409 signals a duplicate account or category, or the funded-goal confirmation described above. A 413 means the request body is too large. A 500 indicates a server error.
