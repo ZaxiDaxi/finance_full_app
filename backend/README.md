@@ -83,6 +83,7 @@ Database setup files:
 - `src/database/schema.sql`: creates the database and tables
 - `src/database/seed.sql`: inserts eight typed categories, two demo users, three incomes, and seven expenses
 - `src/database/migrations/001_refresh_tokens.sql`: adds the session table to an existing database
+- `src/database/migrations/002_drop_transaction_status.sql`: drops the `status` column from `incomes` and `expenses` on an existing database
 
 The Node-based setup scripts read your `.env` and work in PowerShell without the MySQL command-line client. They create missing tables and seed missing demo records without dropping the database.
 

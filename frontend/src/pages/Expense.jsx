@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useFinance } from "../context/useFinance.jsx";
 import SummaryCard from "../components/SummaryCard.jsx";
 import ActionButton from "../components/ActionButton.jsx";
+import MonthPicker from "../components/MonthPicker.jsx";
 
 const currencyFormatter = new Intl.NumberFormat("en-US", {
   style: "currency",
@@ -29,7 +30,6 @@ function getEmptyForm(category = "") {
     amount: "",
     date: getTodayDate(),
     note: "",
-    status: "pending",
   };
 }
 
@@ -88,7 +88,6 @@ function Expense() {
       amount: Number(expense.amount) || 0,
       date: expense.date || getTodayDate(),
       note: expense.note || "",
-      status: expense.status || "pending",
     }))
     .sort((a, b) => new Date(b.date) - new Date(a.date));
 
@@ -175,7 +174,6 @@ function Expense() {
       amount: Number(formData.amount),
       date: formData.date,
       note: formData.note,
-      status: formData.status,
     };
 
     setBusy(true);
@@ -199,7 +197,6 @@ function Expense() {
       amount: String(expense.amount),
       date: expense.date,
       note: expense.note,
-      status: expense.status,
     });
 
     setEditingId(expense.id);
@@ -352,22 +349,6 @@ function Expense() {
                       className={inputClass}
                     />
                   </div>
-                </div>
-
-                <div>
-                  <label htmlFor="expense-status" className={labelClass}>
-                    Status
-                  </label>
-                  <select
-                    id="expense-status"
-                    name="status"
-                    value={formData.status}
-                    onChange={handleInputChange}
-                    className={inputClass}
-                  >
-                    <option value="pending">Pending</option>
-                    <option value="cleared">Cleared</option>
-                  </select>
                 </div>
 
                 <div>
@@ -531,12 +512,11 @@ function Expense() {
                   <label htmlFor="expense-month-filter" className={labelClass}>
                     Filter by Month
                   </label>
-                  <input
+                  <MonthPicker
                     id="expense-month-filter"
-                    type="month"
                     value={selectedMonth}
-                    onChange={(event) => setSelectedMonth(event.target.value)}
-                    className={inputClass}
+                    onChange={setSelectedMonth}
+                    placeholder="All months (MM/YYYY)"
                   />
                 </div>
 
@@ -596,8 +576,6 @@ function Expense() {
                               calendar_month
                             </span>
                             <span>{formatDate(expense.date)}</span>
-                            <span>•</span>
-                            <span className="capitalize">{expense.status}</span>
                           </div>
                         </div>
                       </div>

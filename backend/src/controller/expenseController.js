@@ -58,7 +58,6 @@ async function getExpense(req, res) {
                 e.description,
                 e.amount,
                 e.expense_date,
-                e.status,
                 e.created_at,
                 e.updated_at,
                 c.id AS category_id,
@@ -91,7 +90,7 @@ async function getExpense(req, res) {
 async function createExpense(req, res) {
     try {
         const userId = req.user.userId;
-        let { categoryId, title, description, expenseDate, amount, status } = req.body || {};
+        let { categoryId, title, description, expenseDate, amount } = req.body || {};
 
         if (!Number.isInteger(categoryId) || categoryId < 1) {
             return res.status(400).json({ error: 'A valid categoryId is required' });
@@ -120,11 +119,6 @@ async function createExpense(req, res) {
             });
         }
 
-        status = status ?? 'pending';
-        if (!['pending', 'cleared'].includes(status)) {
-            return res.status(400).json({ error: 'Status must be pending or cleared' });
-        }
-
         // A user can select a global category or one of their own expense categories.
         const [categories] = await pool.execute(
             `SELECT id
@@ -151,16 +145,15 @@ async function createExpense(req, res) {
 
         const [result] = await pool.execute(
             `INSERT INTO expenses
-            (user_id, category_id, title, description, amount, expense_date, status)
-            VALUES (?, ?, ?, ?, ?, ?, ?)`,
+            (user_id, category_id, title, description, amount, expense_date)
+            VALUES (?, ?, ?, ?, ?, ?)`,
             [
                 userId,
                 categoryId,
                 title,
                 description,
                 amountText,
-                expenseDate,
-                status
+                expenseDate
             ]
         );
 
@@ -172,7 +165,6 @@ async function createExpense(req, res) {
                  e.description,
                  e.amount,
                  e.expense_date,
-                 e.status,
                  e.created_at,
                  e.updated_at,
                  c.id AS category_id,
@@ -206,7 +198,6 @@ async function getExpenseById(req, res) {
                            e.description,
                            e.amount,
                            e.expense_date,
-                           e.status,
                            e.created_at,
                            e.updated_at,
                            c.id AS category_id,
@@ -257,8 +248,7 @@ async function updateExpense(req, res) {
             expenseDate,
             title,
             description,
-            amount,
-            status
+            amount
         } = req.body || {};
 
         const updates = [];
@@ -353,18 +343,6 @@ async function updateExpense(req, res) {
             values.push(amountText);
         }
 
-        // validate status only if provided
-        if (status !== undefined) {
-            if (!['pending', 'cleared'].includes(status)) {
-                return res.status(400).json({
-                    error: 'Status must be pending or cleared'
-                });
-            }
-
-            updates.push('status = ?');
-            values.push(status);
-        }
-
         // 7. Reject empty updates
         if (updates.length === 0) {
             return res.status(400).json({
@@ -387,7 +365,16 @@ async function updateExpense(req, res) {
         // 9. Retrieve updated expense
         const [updatedRows] = await pool.execute(
             `SELECT
-                e.*,
+                e.id,
+                e.user_id,
+                e.title,
+                e.description,
+                e.amount,
+                e.expense_date,
+                e.image_filename,
+                e.created_at,
+                e.updated_at,
+                c.id AS category_id,
                 c.name AS category_name,
                 c.category_type
              FROM expenses AS e

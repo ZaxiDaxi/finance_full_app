@@ -59,7 +59,6 @@ async function getIncome(req, res) {
                 i.description,
                 i.amount,
                 i.income_date,
-                i.status,
                 i.created_at,
                 i.updated_at,
                 c.id AS category_id,
@@ -92,7 +91,19 @@ async function getIncome(req, res) {
 //mock function to get all incomes for testing purposes
 async function getAllIncomes(req, res) {
     try {
-        const query = 'SELECT * FROM incomes';
+        const query = `
+            SELECT
+                id,
+                user_id,
+                category_id,
+                title,
+                description,
+                amount,
+                income_date,
+                created_at,
+                updated_at
+            FROM incomes
+        `;
 
         const [rows] = await pool.execute(query);
 
@@ -113,7 +124,7 @@ async function getAllIncomes(req, res) {
 async function createIncome(req, res) {
     try {
         const userId = req.user.userId;
-        let { categoryId, title, description, incomeDate, amount, status } = req.body || {};
+        let { categoryId, title, description, incomeDate, amount } = req.body || {};
 
         if (!Number.isInteger(categoryId) || categoryId < 1) {
             return res.status(400).json({ error: 'A valid categoryId is required' });
@@ -142,11 +153,6 @@ async function createIncome(req, res) {
             });
         }
 
-        status = status ?? 'pending';
-        if (!['pending', 'cleared'].includes(status)) {
-            return res.status(400).json({ error: 'Status must be pending or cleared' });
-        }
-
         // A user can select a global category or one of their own income categories.
         const [categories] = await pool.execute(
             `SELECT id
@@ -173,16 +179,15 @@ async function createIncome(req, res) {
 
         const [result] = await pool.execute(
             `INSERT INTO incomes
-            (user_id, category_id, title, description, amount, income_date, status)
-            VALUES (?, ?, ?, ?, ?, ?, ?)`,
+            (user_id, category_id, title, description, amount, income_date)
+            VALUES (?, ?, ?, ?, ?, ?)`,
             [
                 userId,
                 categoryId,
                 title,
                 description,
                 amountText,
-                incomeDate,
-                status
+                incomeDate
             ]
         );
 
@@ -194,7 +199,6 @@ async function createIncome(req, res) {
                  i.description,
                  i.amount,
                  i.income_date,
-                 i.status,
                  i.created_at,
                  i.updated_at,
                  c.id AS category_id,
@@ -228,7 +232,6 @@ async function getIncomeById(req, res) {
                            i.description,
                            i.amount,
                            i.income_date,
-                           i.status,
                            i.created_at,
                            i.updated_at,
                            c.id AS category_id,
@@ -279,8 +282,7 @@ async function updateIncome(req, res) {
             incomeDate,
             title,
             description,
-            amount,
-            status
+            amount
         } = req.body || {};
 
         const updates = [];
@@ -375,18 +377,6 @@ async function updateIncome(req, res) {
             values.push(amountText);
         }
 
-        // validate status only if provided
-        if (status !== undefined) {
-            if (!['pending', 'cleared'].includes(status)) {
-                return res.status(400).json({
-                    error: 'Status must be pending or cleared'
-                });
-            }
-
-            updates.push('status = ?');
-            values.push(status);
-        }
-
         // 7. Reject empty updates
         if (updates.length === 0) {
             return res.status(400).json({
@@ -409,7 +399,15 @@ async function updateIncome(req, res) {
         // 9. Retrieve updated income
         const [updatedRows] = await pool.execute(
             `SELECT
-                i.*,
+                i.id,
+                i.user_id,
+                i.title,
+                i.description,
+                i.amount,
+                i.income_date,
+                i.created_at,
+                i.updated_at,
+                c.id AS category_id,
                 c.name AS category_name,
                 c.category_type
              FROM incomes AS i

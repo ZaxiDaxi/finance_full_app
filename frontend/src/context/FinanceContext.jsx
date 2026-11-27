@@ -12,7 +12,6 @@ function normalizeRecord(row, type) {
     amount: Number(row.amount),
     date: row[`${type}_date`].slice(0, 10),
     note: row.description || "",
-    status: row.status,
   };
 }
 
@@ -95,7 +94,6 @@ export function FinanceProvider({ children }) {
         description: data.note.trim(),
         amount: data.amount,
         [`${type}Date`]: data.date,
-        status: data.status || "pending",
       },
     });
     const record = normalizeRecord(result.data, type);

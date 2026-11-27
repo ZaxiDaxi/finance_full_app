@@ -22,7 +22,7 @@ The session user contains `userId`, `username`, and `email`. Token lifetime is i
 
 ## Balance
 
-**GET `/balance`** returns the signed-in user’s totals. Income and expense totals include both pending and cleared records. Savings includes allocations on active and completed goals. Available balance equals income minus expenses minus savings.
+**GET `/balance`** returns the signed-in user’s totals. Income and expense totals include all saved records. Savings includes allocations on active and completed goals. Available balance equals income minus expenses minus savings.
 
 ```json
 {
@@ -115,14 +115,13 @@ Create income with an ID from GET `/income/categories`. For expenses, use an exp
   "title": "Website project",
   "amount": 350.50,
   "incomeDate": "2026-11-27",
-  "description": "Freelance payment",
-  "status": "cleared"
+  "description": "Freelance payment"
 }
 ```
 
-Category ID, title, amount and transaction date are required on create. Titles allow up to 150 characters. Amounts must be positive with at most eight integer digits and two decimal places. Status accepts `pending` (default) or `cleared`. For date filters, the start and end dates are inclusive.
+Category ID, title, amount and transaction date are required on create. Titles allow up to 150 characters. Amounts must be positive with at most eight integer digits and two decimal places. For date filters, the start and end dates are inclusive.
 
-The joined record exposes `id`, `user_id`, `title`, `description`, `amount`, `status`, `category_id`, `category_name`, `category_type`, and `income_date` or `expense_date`. Read the snake_case response fields even though write requests use camelCase.
+The joined record exposes `id`, `user_id`, `title`, `description`, `amount`, `category_id`, `category_name`, `category_type`, and `income_date` or `expense_date`. Read the snake_case response fields even though write requests use camelCase.
 
 ## Categories, users and utilities
 

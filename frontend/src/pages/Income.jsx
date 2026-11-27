@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useFinance } from "../context/useFinance.jsx";
 import SummaryCard from "../components/SummaryCard.jsx";
 import ActionButton from "../components/ActionButton.jsx";
+import MonthPicker from "../components/MonthPicker.jsx";
 
 const currencyFormatter = new Intl.NumberFormat("en-US", {
   style: "currency",
@@ -43,7 +44,6 @@ function getEmptyForm(category = "Salary") {
     amount: "",
     date: getTodayDate(),
     note: "",
-    status: "pending",
   };
 }
 
@@ -82,7 +82,6 @@ function Income() {
       amount: Number(income.amount) || 0,
       date: income.date || getTodayDate(),
       note: income.note || "",
-      status: income.status || "pending",
     }))
     .sort((a, b) => new Date(b.date) - new Date(a.date));
 
@@ -211,7 +210,6 @@ function Income() {
       amount: Number(formData.amount),
       date: formData.date,
       note: formData.note,
-      status: formData.status,
     };
 
     try {
@@ -242,7 +240,6 @@ function Income() {
         amount: String(income.amount),
         date: income.date,
         note: income.note,
-        status: income.status,
       });
     } else {
       setFormData({
@@ -251,7 +248,6 @@ function Income() {
         amount: String(income.amount),
         date: income.date,
         note: income.note,
-        status: income.status,
       });
       setNewCategory(income.category || "");
     }
@@ -441,22 +437,6 @@ function Income() {
                 </div>
 
                 <div>
-                  <label htmlFor="income-status" className={labelClass}>
-                    Status
-                  </label>
-                  <select
-                    id="income-status"
-                    name="status"
-                    value={formData.status}
-                    onChange={handleInputChange}
-                    className={inputClass}
-                  >
-                    <option value="pending">Pending</option>
-                    <option value="cleared">Cleared</option>
-                  </select>
-                </div>
-
-                <div>
                   <label htmlFor="income-note" className={labelClass}>
                     Note / Description
                   </label>
@@ -591,12 +571,11 @@ function Income() {
                   <label htmlFor="income-month-filter" className={labelClass}>
                     Filter by Month
                   </label>
-                  <input
+                  <MonthPicker
                     id="income-month-filter"
-                    type="month"
                     value={selectedMonth}
-                    onChange={(event) => setSelectedMonth(event.target.value)}
-                    className={inputClass}
+                    onChange={setSelectedMonth}
+                    placeholder="All months (MM/YYYY)"
                   />
                 </div>
 
@@ -640,8 +619,7 @@ function Income() {
                             {income.note || "No note added"}
                           </p>
                           <p className="mt-2 text-xs font-medium text-[var(--mw-text-subtle)]">
-                            {formatDate(income.date)} •{" "}
-                            <span className="capitalize">{income.status}</span>
+                            {formatDate(income.date)}
                           </p>
                         </div>
 
@@ -684,7 +662,6 @@ function Income() {
                     <th className="px-6 py-4">Category</th>
                     <th className="px-6 py-4">Note</th>
                     <th className="px-6 py-4 text-right">Amount</th>
-                    <th className="px-6 py-4">Status</th>
                     <th className="px-6 py-4 text-right">Actions</th>
                   </tr>
                 </thead>
@@ -693,7 +670,7 @@ function Income() {
                   {filteredIncomeList.length === 0 ? (
                     <tr>
                       <td
-                        colSpan="7"
+                        colSpan="6"
                         className="px-6 py-12 text-center text-sm text-[var(--mw-text-muted)]"
                       >
                         {selectedMonth
@@ -729,18 +706,6 @@ function Income() {
 
                         <td className="px-6 py-4 text-right text-base font-extrabold text-[var(--mw-positive)]">
                           +{formatMoney(income.amount)}
-                        </td>
-
-                        <td className="px-6 py-4">
-                          <span
-                            className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${
-                              income.status === "cleared"
-                                ? "bg-[#52b788]/15 text-[var(--mw-positive)]"
-                                : "bg-[var(--mw-surface-inner)] text-[var(--mw-text-muted)]"
-                            }`}
-                          >
-                            {income.status}
-                          </span>
                         </td>
 
                         <td className="px-6 py-4">
