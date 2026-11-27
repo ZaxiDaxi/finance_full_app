@@ -8,6 +8,13 @@ SELECT sample.name, sample.category_type
 FROM (
   SELECT 'Salary' AS name, 'income' AS category_type
   UNION ALL SELECT 'Freelance', 'income'
+  UNION ALL SELECT 'Business', 'income'
+  UNION ALL SELECT 'Investments', 'income'
+  UNION ALL SELECT 'Bonus', 'income'
+  UNION ALL SELECT 'Part-Time', 'income'
+  UNION ALL SELECT 'Commission', 'income'
+  UNION ALL SELECT 'Rental', 'income'
+  UNION ALL SELECT 'Gift', 'income'
   UNION ALL SELECT 'Food', 'expense'
   UNION ALL SELECT 'Housing', 'expense'
   UNION ALL SELECT 'Transport', 'expense'
