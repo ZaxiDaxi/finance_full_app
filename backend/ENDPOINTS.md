@@ -91,7 +91,7 @@ Example create response. GET and PATCH use the same goal fields.
 }
 ```
 
-On confirmation, repeat DELETE with `{"transfer_to_balance":true}`. On cancel, dismiss the dialog. Sending `false` also leaves a funded goal intact and returns 409. On success, remove the card and refresh the balance. The current frontend client exposes only HTTP status and message on errors. To display the exact amount from this 409, preserve the parsed error body in the client or reload the goal list.
+On confirmation, repeat DELETE with `{"transfer_to_balance":true}`. On cancel, dismiss the dialog. Sending `false` also leaves a funded goal intact and returns 409. On success, remove the card and refresh the balance. The frontend client exposes the parsed response on `ApiError.body`. Read `body.data.current_savings` to display the transfer amount.
 
 ## Income and expenses
 

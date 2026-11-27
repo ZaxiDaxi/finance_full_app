@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { LucideHandCoins } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { LoaderCircle, LucideHandCoins } from "lucide-react";
 import ActionButton from "../components/ActionButton";
 import SavingGoalCard from "../components/SavingGoalCard";
 import { useFinance } from "../context/useFinance.jsx";
@@ -15,7 +15,8 @@ const labelClass =
 
 const emptyGoalForm = {
   name: "",
-  emoji: "",
+  description: "",
+  initialAmount: "",
   targetAmount: "",
   targetDate: "",
 };
@@ -30,17 +31,27 @@ function SavingsGoals() {
     totalSaving,
     currentBalance,
     savingsGoals,
-    addSavingsGoal,
-    feedSavingsGoal,
-    clearCompletedSavingsGoal,
+    saveSavingsGoal,
+    deleteSavingsGoal,
   } = useFinance();
+  const formDialog = useRef(null);
+  const confirmationDialog = useRef(null);
+  const [decision, setDecision] = useState(null);
+  const [busy, setBusy] = useState(false);
   const [activeForm, setActiveForm] = useState(null);
   const [goalForm, setGoalForm] = useState(emptyGoalForm);
   const [feedForm, setFeedForm] = useState(emptyFeedForm);
   const [feedError, setFeedError] = useState("");
 
+  useEffect(() => {
+    const dialog = formDialog.current;
+    if (!activeForm) return;
+    dialog.showModal();
+    return () => dialog.close();
+  }, [activeForm]);
+
   const feedableGoals = savingsGoals.filter(
-    (goal) => Number(goal.savedAmount || 0) < Number(goal.targetAmount || 0),
+    (goal) => goal.status === "active" && Number(goal.savedAmount || 0) < Number(goal.targetAmount || 0),
   );
   const selectedGoal = savingsGoals.find((goal) => goal.id === feedForm.goalId);
   const selectedGoalRemaining = Math.max(
@@ -70,10 +81,10 @@ function SavingsGoals() {
     setActiveForm("add");
   }
 
-  function openFeedGoalForm() {
+  function openFeedGoalForm(goalId = feedableGoals[0]?.id) {
     setFeedForm({
       amount: "",
-      goalId: feedableGoals[0]?.id || "",
+      goalId: goalId || "",
     });
     setFeedError("");
     setActiveForm("feed");
@@ -96,23 +107,60 @@ function SavingsGoals() {
     }));
   }
 
+  function askConfirmation(options) {
+    setFeedError("");
+    setDecision(options);
+    if (!confirmationDialog.current.open) confirmationDialog.current.showModal();
+  }
+
+  function deleteGoal(goal) {
+    const reserved = goal.status === "cleared" ? 0 : goal.savedAmount;
+    askConfirmation({
+      label: "Delete goal",
+      pending: "Deleting goal…",
+      summary: reserved > 0
+        ? `Delete “${goal.name}” and return ${currency.format(reserved)} to your available balance?`
+        : `Permanently delete “${goal.name}”?`,
+      execute: () => deleteSavingsGoal(goal.id, reserved > 0),
+      goal,
+    });
+  }
+
+  async function confirmDecision() {
+    if (busy || !decision) return;
+    setBusy(true);
+    try {
+      await decision.execute();
+      confirmationDialog.current?.close();
+      setActiveForm(null);
+    } catch (error) {
+      if (decision.goal && error.body?.code === "TRANSFER_CONFIRMATION_REQUIRED") {
+        deleteGoal({ ...decision.goal, status: "active", savedAmount: Number(error.body.data.current_savings) });
+      } else {
+        confirmationDialog.current?.close();
+        setFeedError(error.message);
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function handleGoalSubmit(event) {
     event.preventDefault();
-
-    if (!goalForm.name.trim() || !goalForm.targetAmount || !goalForm.targetDate) {
-      return;
-    }
-
-    addSavingsGoal({
-      name: goalForm.name,
-      emoji: goalForm.emoji,
-      targetAmount: goalForm.targetAmount,
-      targetDate: goalForm.targetDate,
-      savedAmount: 0,
+    const body = {
+      title: goalForm.name.trim(),
+      target_date: goalForm.targetDate || null,
+      description: goalForm.description.trim() || null,
+    };
+    body.target_amount = Number(goalForm.targetAmount);
+    body.initial_amount = Number(goalForm.initialAmount);
+    askConfirmation({
+      label: "Create goal",
+      pending: "Creating goal…",
+      summary: `Create “${body.title}” with a target of ${currency.format(body.target_amount)}?` +
+        (body.initial_amount ? ` This moves ${currency.format(body.initial_amount)} from your available balance into the goal.` : ""),
+      execute: () => saveSavingsGoal(body),
     });
-
-    setGoalForm(emptyGoalForm);
-    setActiveForm(null);
   }
 
   function handleFeedSubmit(event) {
@@ -147,16 +195,12 @@ function SavingsGoals() {
       return;
     }
 
-    const didTransfer = feedSavingsGoal(feedForm.goalId, transferAmount);
-
-    if (!didTransfer) {
-      setFeedError("The transfer could not be completed.");
-      return;
-    }
-
-    setFeedForm(emptyFeedForm);
-    setFeedError("");
-    setActiveForm(null);
+    askConfirmation({
+      label: "Confirm contribution",
+      pending: "Updating goal…",
+      summary: `Move ${currency.format(transferAmount)} from your available balance into “${selectedGoal.name}”?`,
+      execute: () => saveSavingsGoal({ allocation_amount: transferAmount }, feedForm.goalId),
+    });
   }
 
   function handleCancel() {
@@ -170,7 +214,8 @@ function SavingsGoals() {
 
   return (
     <main className="min-h-screen bg-[var(--mw-bg)] px-4 pb-10 pt-24 sm:px-7 md:ml-20 xl:px-10">
-      <div className="mx-auto max-w-[1380px]">
+      <fieldset disabled={busy} className="mx-auto min-w-0 max-w-[1380px]">
+        {!activeForm && feedError && <p role="alert" className="mb-4 text-rose-500">{feedError}</p>}
         <section className="mb-6 flex flex-col justify-between gap-4 md:flex-row md:items-end">
           <div>
             <h2 className="text-2xl font-bold text-[var(--mw-text)]">
@@ -184,7 +229,7 @@ function SavingsGoals() {
             <ActionButton text="Add new goal" onClick={openAddGoalForm} />
             <button
               type="button"
-              onClick={openFeedGoalForm}
+              onClick={() => openFeedGoalForm()}
               disabled={isFeedDisabled}
               className="flex items-center justify-center gap-2 rounded-2xl border border-[var(--mw-border-strong)] bg-[var(--mw-surface-inner)] px-6 py-3 text-sm font-bold text-[var(--mw-text)] transition hover:bg-[var(--mw-hover)] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
             >
@@ -192,195 +237,6 @@ function SavingsGoals() {
             </button>
           </div>
         </section>
-
-        {activeForm === "add" && (
-          <section className="mw-card mb-6 p-6">
-            <h3 className="text-xl font-bold text-[var(--mw-text)]">
-              Create a new goal
-            </h3>
-
-            <form
-              className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2"
-              onSubmit={handleGoalSubmit}
-            >
-              <div>
-                <label htmlFor="name" className={labelClass}>
-                  Goal name
-                </label>
-                <input
-                  id="name"
-                  name="name"
-                  type="text"
-                  value={goalForm.name}
-                  onChange={handleGoalFormChange}
-                  placeholder="Buy Laptop"
-                  className={inputClass}
-                />
-              </div>
-
-              <div>
-                <label htmlFor="emoji" className={labelClass}>
-                  Emoji
-                </label>
-                <input
-                  id="emoji"
-                  name="emoji"
-                  type="text"
-                  value={goalForm.emoji}
-                  onChange={handleGoalFormChange}
-                  placeholder="💻"
-                  className={inputClass}
-                />
-              </div>
-
-              <div>
-                <label htmlFor="targetAmount" className={labelClass}>
-                  Money to save
-                </label>
-                <input
-                  id="targetAmount"
-                  name="targetAmount"
-                  type="number"
-                  min="0"
-                  value={goalForm.targetAmount}
-                  onChange={handleGoalFormChange}
-                  placeholder="2000"
-                  className={inputClass}
-                />
-              </div>
-
-              <div>
-                <label htmlFor="targetDate" className={labelClass}>
-                  Expected date
-                </label>
-                <input
-                  id="targetDate"
-                  name="targetDate"
-                  type="date"
-                  value={goalForm.targetDate}
-                  onChange={handleGoalFormChange}
-                  className={inputClass}
-                />
-              </div>
-
-              <div className="flex gap-3 pt-2 md:col-span-2">
-                <button
-                  type="submit"
-                  className="rounded-xl bg-gradient-to-r from-[#ec7195] to-[#858df4] px-5 py-3 text-sm font-bold text-white shadow-lg shadow-[#ec7195]/20 transition hover:opacity-95"
-                >
-                  Save goal
-                </button>
-                <button
-                  type="button"
-                  onClick={handleCancel}
-                  className="rounded-xl border border-[var(--mw-border-strong)] bg-[var(--mw-surface-inner)] px-5 py-3 text-sm font-semibold text-[var(--mw-text-secondary)] transition hover:bg-[var(--mw-hover)]"
-                >
-                  Cancel
-                </button>
-              </div>
-            </form>
-          </section>
-        )}
-
-        {activeForm === "feed" && (
-          <section className="mw-card mb-6 p-6">
-            <h3 className="text-xl font-bold text-[var(--mw-text)]">
-              Feed your goals
-            </h3>
-            <p className="mt-1 text-sm text-[var(--mw-text-muted)]">
-              Move part of your current balance into a selected savings goal.
-            </p>
-
-            <form
-              className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2"
-              onSubmit={handleFeedSubmit}
-            >
-              <div>
-                <label htmlFor="current-balance" className={labelClass}>
-                  Current balance
-                </label>
-                <input
-                  id="current-balance"
-                  type="text"
-                  value={currency.format(currentBalance)}
-                  readOnly
-                  className={`${inputClass} opacity-75`}
-                />
-              </div>
-
-              <div>
-                <label htmlFor="feed-goal" className={labelClass}>
-                  Choose a goal
-                </label>
-                <select
-                  id="feed-goal"
-                  name="goalId"
-                  value={feedForm.goalId}
-                  onChange={handleFeedFormChange}
-                  className={inputClass}
-                >
-                  {feedableGoals.map((goal) => (
-                    <option key={goal.id} value={goal.id}>
-                      {goal.emoji || "🎯"} {goal.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label htmlFor="feed-amount" className={labelClass}>
-                  How much to move
-                </label>
-                <input
-                  id="feed-amount"
-                  name="amount"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={feedForm.amount}
-                  onChange={handleFeedFormChange}
-                  placeholder="250"
-                  className={inputClass}
-                />
-              </div>
-
-              <div className="rounded-2xl border border-[#858df4]/25 bg-[#858df4]/10 px-4 py-3">
-                <p className="text-xs font-semibold uppercase tracking-wider text-[var(--mw-purple-text)]">
-                  Available to move
-                </p>
-                <p className="mt-1 text-2xl font-extrabold text-[var(--mw-text)]">
-                  {currency.format(currentBalance)}
-                </p>
-                <p className="mt-1.5 text-xs text-[var(--mw-text-secondary)]">
-                  Remaining for this goal:{" "}
-                  {currency.format(selectedGoalRemaining)}
-                </p>
-              </div>
-
-              {feedError && (
-                <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm font-semibold text-rose-500 md:col-span-2">
-                  {feedError}
-                </div>
-              )}
-
-              <div className="flex gap-3 pt-2 md:col-span-2">
-                <button
-                  type="submit"
-                  className="rounded-xl bg-gradient-to-r from-[#ec7195] to-[#858df4] px-5 py-3 text-sm font-bold text-white shadow-lg shadow-[#ec7195]/20 transition hover:opacity-95"
-                >
-                  Feed goal
-                </button>
-                <button
-                  type="button"
-                  onClick={handleCancel}
-                  className="rounded-xl border border-[var(--mw-border-strong)] bg-[var(--mw-surface-inner)] px-5 py-3 text-sm font-semibold text-[var(--mw-text-secondary)] transition hover:bg-[var(--mw-hover)]"
-                >
-                  Cancel
-                </button>
-              </div>
-            </form>
-          </section>
-        )}
 
         {!activeForm && isFeedDisabled && (
           <section className="mw-card-subtle mb-6 px-6 py-4 text-xs text-[var(--mw-text-muted)]">
@@ -437,7 +293,8 @@ function SavingsGoals() {
               <SavingGoalCard
                 key={goal.id}
                 goal={goal}
-                onClear={clearCompletedSavingsGoal}
+                onDelete={deleteGoal}
+                onFeed={goal.status === "active" && goal.savedAmount < goal.targetAmount ? openFeedGoalForm : undefined}
               />
             ))
           ) : (
@@ -446,7 +303,231 @@ function SavingsGoals() {
             </div>
           )}
         </section>
-      </div>
+      </fieldset>
+      <dialog ref={formDialog} aria-labelledby="goal-form-title"
+        onCancel={event => { event.preventDefault(); if (!busy) handleCancel(); }}
+        className="mw-card fixed inset-0 m-auto max-h-[90dvh] w-[min(40rem,92vw)] overflow-y-auto p-6 text-[var(--mw-text)] backdrop:bg-black/60">
+        <fieldset disabled={busy} className="min-w-0">
+          {feedError && <p role="alert" className="mb-4 text-rose-500">{feedError}</p>}
+        {activeForm === "add" && (
+          <section>
+            <h3 id="goal-form-title" className="text-xl font-bold text-[var(--mw-text)]">
+              Create a new goal
+            </h3>
+
+            <form
+              className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2"
+              onSubmit={handleGoalSubmit}
+            >
+              <div>
+                <label htmlFor="name" className={labelClass}>
+                  Goal name
+                </label>
+                <input
+                  required
+                  maxLength={150}
+                  id="name"
+                  name="name"
+                  type="text"
+                  value={goalForm.name}
+                  onChange={handleGoalFormChange}
+                  placeholder="Buy Laptop"
+                  className={inputClass}
+                />
+              </div>
+
+              <div>
+                <label htmlFor="description" className={labelClass}>
+                  Description
+                </label>
+                <input
+                  id="description"
+                  name="description"
+                  type="text"
+                  value={goalForm.description}
+                  onChange={handleGoalFormChange}
+                  placeholder="Optional description"
+                  className={inputClass}
+                />
+              </div>
+
+              <div>
+                <label htmlFor="targetAmount" className={labelClass}>
+                  Money to save
+                </label>
+                <input
+                  id="targetAmount"
+                  name="targetAmount"
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  required
+                  value={goalForm.targetAmount}
+                  onChange={handleGoalFormChange}
+                  placeholder="2000"
+                  className={inputClass}
+                />
+              </div>
+
+              <div>
+                <label htmlFor="targetDate" className={labelClass}>
+                  Expected date
+                </label>
+                <input
+                  id="targetDate"
+                  name="targetDate"
+                  type="date"
+                  value={goalForm.targetDate}
+                  onChange={handleGoalFormChange}
+                  className={inputClass}
+                />
+              </div>
+
+                <div>
+                  <label htmlFor="initialAmount" className={labelClass}>Opening allocation (optional)</label>
+                  <input id="initialAmount" name="initialAmount" type="number" min="0" step="0.01"
+                    value={goalForm.initialAmount} onChange={handleGoalFormChange} className={inputClass} />
+                </div>
+
+
+              <div className="flex gap-3 pt-2 md:col-span-2">
+                <button
+                  type="submit"
+                  className="rounded-xl bg-gradient-to-r from-[#ec7195] to-[#858df4] px-5 py-3 text-sm font-bold text-white shadow-lg shadow-[#ec7195]/20 transition hover:opacity-95"
+                >
+                  Save goal
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCancel}
+                  className="rounded-xl border border-[var(--mw-border-strong)] bg-[var(--mw-surface-inner)] px-5 py-3 text-sm font-semibold text-[var(--mw-text-secondary)] transition hover:bg-[var(--mw-hover)]"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </section>
+        )}
+
+        {activeForm === "feed" && (
+          <section>
+            <h3 id="goal-form-title" className="text-xl font-bold text-[var(--mw-text)]">
+              Feed your goals
+            </h3>
+            <p className="mt-1 text-sm text-[var(--mw-text-muted)]">
+              Move part of your current balance into a selected savings goal.
+            </p>
+
+            <form
+              className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2"
+              onSubmit={handleFeedSubmit}
+            >
+              <div>
+                <label htmlFor="current-balance" className={labelClass}>
+                  Current balance
+                </label>
+                <input
+                  id="current-balance"
+                  type="text"
+                  value={currency.format(currentBalance)}
+                  readOnly
+                  className={`${inputClass} opacity-75`}
+                />
+              </div>
+
+              <div>
+                <label htmlFor="feed-goal" className={labelClass}>
+                  Choose a goal
+                </label>
+                <select
+                  id="feed-goal"
+                  name="goalId"
+                  value={feedForm.goalId}
+                  onChange={handleFeedFormChange}
+                  className={inputClass}
+                >
+                  {feedableGoals.map((goal) => (
+                    <option key={goal.id} value={goal.id}>
+                      {goal.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="feed-amount" className={labelClass}>
+                  How much to move
+                </label>
+                <input
+                  id="feed-amount"
+                  name="amount"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={feedForm.amount}
+                  onChange={handleFeedFormChange}
+                  placeholder="250"
+                  className={inputClass}
+                />
+              </div>
+
+              <div className="rounded-2xl border border-[#858df4]/25 bg-[#858df4]/10 px-4 py-3">
+                <p className="text-xs font-semibold uppercase tracking-wider text-[var(--mw-purple-text)]">
+                  Available to move
+                </p>
+                <p className="mt-1 text-2xl font-extrabold text-[var(--mw-text)]">
+                  {currency.format(currentBalance)}
+                </p>
+                <p className="mt-1.5 text-xs text-[var(--mw-text-secondary)]">
+                  Remaining for this goal:{" "}
+                  {currency.format(selectedGoalRemaining)}
+                </p>
+              </div>
+
+              <div className="flex gap-3 pt-2 md:col-span-2">
+                <button
+                  type="submit"
+                  className="rounded-xl bg-gradient-to-r from-[#ec7195] to-[#858df4] px-5 py-3 text-sm font-bold text-white shadow-lg shadow-[#ec7195]/20 transition hover:opacity-95"
+                >
+                  Feed goal
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCancel}
+                  className="rounded-xl border border-[var(--mw-border-strong)] bg-[var(--mw-surface-inner)] px-5 py-3 text-sm font-semibold text-[var(--mw-text-secondary)] transition hover:bg-[var(--mw-hover)]"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </section>
+        )}
+
+        </fieldset>
+      </dialog>
+      <dialog
+        ref={confirmationDialog}
+        aria-labelledby="confirm-goal-title"
+        aria-describedby="confirm-goal-summary"
+        onCancel={event => { if (busy) event.preventDefault(); }}
+        className="mw-card fixed inset-0 m-auto w-[min(26rem,90vw)] p-6 text-[var(--mw-text)] backdrop:bg-black/60"
+      >
+        <h2 id="confirm-goal-title" className="text-xl font-bold">{decision?.label}</h2>
+        <p id="confirm-goal-summary" className="mt-3 text-sm">
+          {decision?.summary}
+        </p>
+        <div className="mt-6 flex items-center justify-end gap-3">
+          <button type="button" disabled={busy} onClick={() => confirmationDialog.current.close()}
+            className="rounded-xl border border-[var(--mw-border)] px-4 py-2">
+            Cancel
+          </button>
+          <button type="button" disabled={busy} onClick={confirmDecision}
+            className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#ec7195] to-[#858df4] px-4 py-2 font-bold text-white disabled:opacity-70">
+            {busy && <LoaderCircle aria-hidden="true" className="h-4 w-4 motion-safe:animate-spin" />}
+            <span role="status">{busy ? decision?.pending : decision?.label}</span>
+          </button>
+        </div>
+      </dialog>
     </main>
   );
 }

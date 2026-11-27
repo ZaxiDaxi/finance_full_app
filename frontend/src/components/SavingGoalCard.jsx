@@ -1,23 +1,32 @@
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, Trash2 } from "lucide-react";
 
-export default function SavingGoalCard({ goal, onClear }) {
-  const { name, emoji, targetAmount, savedAmount, targetDate } = goal;
+export default function SavingGoalCard({ goal, onDelete, onFeed }) {
+  const { name, targetAmount, savedAmount, targetDate } = goal;
   const progress =
     targetAmount > 0 ? Math.min((savedAmount / targetAmount) * 100, 100) : 0;
   const isCompleted = targetAmount > 0 && savedAmount >= targetAmount;
   const progressLabel = `${Math.round(progress)}%`;
 
-  const formattedDate = new Intl.DateTimeFormat("en-US", {
+  const formattedDate = targetDate ? new Intl.DateTimeFormat("en-US", {
     month: "short",
     year: "numeric",
-  }).format(new Date(targetDate));
+  }).format(new Date(targetDate + "T00:00:00")) : "No due date";
 
   return (
     <article className="mw-card group relative overflow-hidden p-5 transition-transform duration-300 hover:-translate-y-1">
-      <div className="relative flex items-start justify-between">
+      <button type="button" aria-label={`Delete ${name}`} title="Delete goal"
+        onClick={() => onDelete(goal)}
+        className="absolute right-3 top-3 z-20 grid size-10 place-items-center rounded-xl text-[var(--mw-text-muted)] transition-opacity hover:bg-rose-500/10 hover:text-rose-500 [@media(hover:hover)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100">
+        <Trash2 size={18} aria-hidden="true" />
+      </button>
+      {onFeed && (
+        <button type="button" onClick={() => onFeed(goal.id)} aria-label={`Feed ${name}`}
+          className="absolute inset-0 z-10 cursor-pointer rounded-[inherit] focus-visible:outline-2 focus-visible:-outline-offset-4" />
+      )}
+      <div className="relative flex items-start justify-between pr-9">
         <div className="flex items-center gap-4">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--mw-border)] bg-[var(--mw-surface-inner)] text-2xl shadow-xs">
-            <span>{emoji}</span>
+            <span>🎯</span>
           </div>
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--mw-text-subtle)]">
@@ -70,15 +79,7 @@ export default function SavingGoalCard({ goal, onClear }) {
           </span>
         </div>
 
-        {isCompleted && (
-          <button
-            type="button"
-            onClick={() => onClear?.(goal.id)}
-            className="mt-4 w-full rounded-xl bg-gradient-to-r from-[#ec7195] to-[#858df4] px-4 py-2.5 text-xs font-bold text-white transition hover:opacity-95"
-          >
-            Clear goal
-          </button>
-        )}
+
       </div>
     </article>
   );
