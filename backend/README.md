@@ -38,6 +38,8 @@ Add every team member's full name here before submission.
 
 The application runs at `http://localhost:3000`.
 
+Frontend developers can find request bodies, response shapes and integration flows in the [API endpoint guide](ENDPOINTS.md).
+
 ## Connected frontend
 
 The React frontend is in `final_project_personal_financial_tracker/`. Its development server proxies `/api` to the backend at `http://127.0.0.1:3000`, including authentication cookies.
@@ -74,7 +76,7 @@ The project currently uses these tables:
 - `categories`: transaction categories
 - `incomes` and `expenses`: records linked to their owner and category
 - `refresh_tokens`: hashed refresh tokens for login sessions
-- `savings_goals` and `savings_allocations`: schema only; no API yet
+- `savings_goals` and `savings_allocations`: goals and contributions used by the savings and balance endpoints
 
 Database setup files:
 
