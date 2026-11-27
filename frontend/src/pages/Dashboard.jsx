@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
+  ArrowLeft,
   BookOpen,
   Briefcase,
   Car,
@@ -345,6 +346,8 @@ function Dashboard() {
   const [chartRange, setChartRange] = useState(null);
   const [hoveredIdx, setHoveredIdx] = useState(null);
   const [balanceMenuOpen, setBalanceMenuOpen] = useState(false);
+  const [activeWalletCard, setActiveWalletCard] = useState("balance");
+  const [goalIndex, setGoalIndex] = useState(0);
 
   const activeRange = chartRange || defaultRange;
 
@@ -467,26 +470,75 @@ function Dashboard() {
       ? chartBuckets[hoveredIdx]
       : null;
 
+  const isSavingsFront = activeWalletCard === "savings";
+  const recordCount = incomes.length + expenses.length;
+  const safeGoalIndex =
+    savingsGoals.length > 0 ? goalIndex % savingsGoals.length : 0;
+  const currentGoal =
+    savingsGoals.length > 0 ? savingsGoals[safeGoalIndex] : null;
+  const currentGoalSaved = currentGoal
+    ? Number(currentGoal.savedAmount || currentGoal.currentAmount || 0)
+    : totalSaved;
+  const currentGoalTarget = currentGoal
+    ? Number(currentGoal.targetAmount || currentGoal.goalAmount || 0)
+    : totalSavingsTarget;
+  const currentGoalProgress =
+    currentGoalTarget > 0
+      ? Math.min((currentGoalSaved / currentGoalTarget) * 100, 100)
+      : 0;
+
+  function openSavingsCard() {
+    setGoalIndex(0);
+    setActiveWalletCard("savings");
+  }
+
+  function backToBalanceCard() {
+    setActiveWalletCard("balance");
+  }
+
+  function handleSavingsCardClick() {
+    if (savingsGoals.length > 1 && safeGoalIndex < savingsGoals.length - 1) {
+      setGoalIndex(safeGoalIndex + 1);
+    } else {
+      setGoalIndex(0);
+      setActiveWalletCard("balance");
+    }
+  }
+
   return (
     <main className="min-h-screen bg-[var(--mw-bg)] px-4 pb-10 pt-24 sm:px-7 md:ml-20 xl:px-10">
       <div className="mx-auto grid max-w-[1380px] grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_21.5rem] xl:grid-rows-[auto_1fr] xl:gap-x-8 xl:gap-y-7">
-        {/* 1st on Mobile, Top-Right on Desktop: My Balance */}
+        {/* 1st on Mobile, Top-Right on Desktop: Interactive Balance <-> Savings Goal Stack */}
         <section
-          aria-label="Account balance"
+          aria-label="Account balance and savings goal cards"
           className="xl:col-start-2 xl:row-start-1"
         >
-          <div className="relative mb-4 flex items-center justify-between">
+          <div className="relative mb-4 flex items-center justify-between gap-2">
             <h2 className="text-base font-bold text-[var(--mw-text)]">
-              My Balance
+              {isSavingsFront ? "Savings Goal" : "My Balance"}
             </h2>
-            <button
-              type="button"
-              onClick={() => setBalanceMenuOpen((prev) => !prev)}
-              aria-label="Quick finance actions"
-              className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--mw-text-muted)] transition hover:bg-[var(--mw-hover)] hover:text-[var(--mw-text)]"
-            >
-              <MoreVertical className="h-4 w-4" />
-            </button>
+
+            <div className="flex items-center gap-2">
+              {isSavingsFront && (
+                <button
+                  type="button"
+                  onClick={backToBalanceCard}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#ec7195] to-[#858df4] px-3 py-1.5 text-xs font-bold text-white shadow-md shadow-[#ec7195]/25 transition hover:opacity-95 active:scale-95"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  <span>Back to Balance</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setBalanceMenuOpen((prev) => !prev)}
+                aria-label="Quick finance actions"
+                className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--mw-text-muted)] transition hover:bg-[var(--mw-hover)] hover:text-[var(--mw-text)]"
+              >
+                <MoreVertical className="h-4 w-4" />
+              </button>
+            </div>
 
             {balanceMenuOpen && (
               <div className="mw-card absolute right-0 top-9 z-30 w-44 p-1.5 shadow-2xl">
@@ -515,14 +567,130 @@ function Dashboard() {
             )}
           </div>
 
-          {/* Layered Purple-Rose Gradient Balance Card */}
-          <div className="relative pt-2">
+          {/* Interactive 2-Card Stack */}
+          <div className="relative pt-2.5">
+            {/* SAVINGS GOAL CARD */}
             <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-3 -top-0.5 bottom-1 rotate-[4deg] rounded-[26px] bg-gradient-to-br from-[#6d67b8]/55 via-[#9a6eb8]/50 to-[#d46f99]/60"
-            />
+              onClick={
+                isSavingsFront ? handleSavingsCardClick : openSavingsCard
+              }
+              className={`overflow-hidden rounded-[26px] bg-gradient-to-br from-[#de689a] via-[#986ee8] to-[#5b6ef0] p-5 text-white transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] sm:p-6 ${
+                isSavingsFront
+                  ? "relative z-20 translate-y-0 rotate-0 scale-100 cursor-pointer opacity-100 shadow-[0_20px_40px_-18px_rgba(222,104,154,0.55)] hover:-translate-y-0.5"
+                  : "absolute inset-x-3 -top-0.5 bottom-1 z-10 rotate-[4deg] scale-[0.98] cursor-pointer opacity-65 hover:rotate-[5deg] hover:opacity-80"
+              }`}
+            >
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 320 180"
+                fill="none"
+                className="pointer-events-none absolute inset-0 h-full w-full opacity-25"
+              >
+                <path
+                  d="M -20 120 C 90 60, 185 145, 340 50"
+                  stroke="#ffffff"
+                  strokeWidth="1.2"
+                />
+                <path
+                  d="M -20 60 C 110 20, 210 105, 340 30"
+                  stroke="#ffffff"
+                  strokeWidth="1.2"
+                />
+              </svg>
 
-            <div className="relative overflow-hidden rounded-[26px] bg-gradient-to-br from-[#838cf5] via-[#a989ec] to-[#e58cb3] p-5 text-white shadow-[0_20px_40px_-18px_rgba(169,137,236,0.5)] sm:p-6">
+              {isSavingsFront && (
+                <div className="relative z-10">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="truncate text-xs font-semibold text-white/90">
+                      {currentGoal
+                        ? `${currentGoal.emoji || "🎯"} ${currentGoal.name}`
+                        : "Savings Goals"}
+                    </p>
+
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        backToBalanceCard();
+                      }}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-extrabold text-[#1e1930] shadow-md transition hover:scale-105 active:scale-95"
+                    >
+                      <ArrowLeft className="h-3 w-3" />
+                      <span>Balance</span>
+                    </button>
+                  </div>
+
+                  <div className="mt-1.5 flex items-baseline justify-between gap-2">
+                    <p className="text-3xl font-extrabold tracking-tight text-white">
+                      {currency.format(currentGoalSaved)}
+                    </p>
+                    {currentGoalTarget > 0 && (
+                      <span className="text-xs font-semibold text-white/85">
+                        of {currency.format(currentGoalTarget)}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="mt-4 h-2 w-full overflow-hidden rounded-full bg-white/25">
+                    <div
+                      className="h-full rounded-full bg-white transition-all duration-500"
+                      style={{ width: `${currentGoalProgress}%` }}
+                    />
+                  </div>
+
+                  <div className="mt-3.5 flex items-center justify-between gap-2 text-xs">
+                    {savingsGoals.length === 0 ? (
+                      <Link
+                        to="/savings-goals"
+                        onClick={(event) => event.stopPropagation()}
+                        className="font-bold text-white underline decoration-white/60 underline-offset-2 hover:decoration-white"
+                      >
+                        No goals yet • Create one →
+                      </Link>
+                    ) : (
+                      <p className="truncate font-semibold text-white/90">
+                        {Math.round(currentGoalProgress)}% funded
+                        {savingsGoals.length > 1
+                          ? ` • ${safeGoalIndex + 1}/${savingsGoals.length} (tap for next)`
+                          : ""}
+                      </p>
+                    )}
+
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 36 22"
+                      className="h-5 w-8 shrink-0 text-white/85"
+                      fill="none"
+                    >
+                      <circle
+                        cx="13"
+                        cy="11"
+                        r="8.5"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                      />
+                      <circle
+                        cx="23"
+                        cy="11"
+                        r="8.5"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                      />
+                    </svg>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* BALANCE CARD */}
+            <div
+              onClick={isSavingsFront ? backToBalanceCard : openSavingsCard}
+              className={`overflow-hidden rounded-[26px] bg-gradient-to-br from-[#838cf5] via-[#a989ec] to-[#e58cb3] p-5 text-white transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] sm:p-6 ${
+                !isSavingsFront
+                  ? "relative z-20 translate-y-0 rotate-0 scale-100 cursor-pointer opacity-100 shadow-[0_20px_40px_-18px_rgba(169,137,236,0.5)] hover:-translate-y-0.5"
+                  : "absolute inset-x-3 -top-0.5 bottom-1 z-10 -rotate-[4deg] scale-[0.98] cursor-pointer opacity-60 hover:-rotate-[5deg] hover:opacity-80"
+              }`}
+            >
               <svg
                 aria-hidden="true"
                 viewBox="0 0 320 180"
@@ -541,43 +709,58 @@ function Dashboard() {
                 />
               </svg>
 
-              <div className="relative z-10">
-                <p className="text-xs font-medium text-white/80">Balance</p>
-                <p className="mt-1.5 text-3xl font-extrabold tracking-tight text-white">
-                  {currency.format(balance)}
-                </p>
-
-                <div className="mt-8 flex items-center justify-between gap-2 sm:mt-9">
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-semibold tracking-wide text-white/90">
-                      {user?.username || "Account"} •{" "}
-                      {incomes.length + expenses.length} records
-                    </p>
+              {!isSavingsFront && (
+                <div className="relative z-10">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-medium text-white/80">Balance</p>
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        openSavingsCard();
+                      }}
+                      className="rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-bold text-white backdrop-blur-xs transition hover:bg-white/30"
+                    >
+                      Savings Goal →
+                    </button>
                   </div>
 
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 36 22"
-                    className="h-5 w-8 shrink-0 text-white/85"
-                    fill="none"
-                  >
-                    <circle
-                      cx="13"
-                      cy="11"
-                      r="8.5"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                    />
-                    <circle
-                      cx="23"
-                      cy="11"
-                      r="8.5"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                    />
-                  </svg>
+                  <p className="mt-1.5 text-3xl font-extrabold tracking-tight text-white">
+                    {currency.format(balance)}
+                  </p>
+
+                  <div className="mt-8 flex items-center justify-between gap-2 sm:mt-9">
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold tracking-wide text-white/90">
+                        {user?.username || "Account"} • {recordCount}{" "}
+                        {recordCount === 1 ? "record" : "records"}
+                      </p>
+                    </div>
+
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 36 22"
+                      className="h-5 w-8 shrink-0 text-white/85"
+                      fill="none"
+                    >
+                      <circle
+                        cx="13"
+                        cy="11"
+                        r="8.5"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                      />
+                      <circle
+                        cx="23"
+                        cy="11"
+                        r="8.5"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                      />
+                    </svg>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           </div>
         </section>
