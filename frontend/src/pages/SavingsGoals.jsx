@@ -389,23 +389,23 @@ function SavingsGoals() {
       )}
 
       <section>
-        <div className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center justify-center gap-4">
-              <div className="flex h-14 w-14 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
+        <div className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-4">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
                 <LucideHandCoins className="h-7 w-7" />
               </div>
               <div className="flex flex-col">
                 <span className="text-sm font-semibold uppercase text-slate-500">
                   Total Saved
                 </span>
-                <h3 className="text-3xl font-bold text-slate-950">
+                <h3 className="text-2xl font-bold text-slate-950 sm:text-3xl">
                   {currency.format(totalSaving)}
                 </h3>
               </div>
             </div>
 
-            <div className="flex w-[60%] flex-col justify-center gap-1">
+            <div className="flex w-full flex-col justify-center gap-1.5 sm:w-[56%]">
               <div className="flex justify-between text-xs font-semibold uppercase text-slate-500">
                 <div>Overall Progress</div>
                 <div>{overallProgress}%</div>

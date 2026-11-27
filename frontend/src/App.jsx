@@ -24,14 +24,14 @@ function FinanceApp() {
         </div>}
       </main>
     ) : (
-    <div className="pb-20 md:pb-0"><Routes>
-      <Route path="/" element={<Dashboard />} />
-      <Route path="/income" element={<Income />} />
-      <Route path="/expense" element={<Expense />} />
-      <Route path="/reports" element={<Reports />} />
-      <Route path="/savings-goals" element={<SavingsGoals />} />
-      <Route path="*" element={<NotFound />} />
-    </Routes></div>
+      <Routes>
+        <Route path="/" element={<Dashboard />} />
+        <Route path="/income" element={<Income />} />
+        <Route path="/expense" element={<Expense />} />
+        <Route path="/reports" element={<Reports />} />
+        <Route path="/savings-goals" element={<SavingsGoals />} />
+        <Route path="*" element={<NotFound />} />
+      </Routes>
     )}
     </>
   );

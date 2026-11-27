@@ -8,7 +8,7 @@ function IsometricFinanceIllustration() {
       viewBox="0 0 480 390"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      className="mx-auto h-auto w-full max-w-[440px] select-none drop-shadow-sm"
+      className="mx-auto h-auto w-full max-w-[270px] select-none drop-shadow-sm sm:max-w-[350px] lg:max-w-[440px]"
       aria-hidden="true"
     >
       <defs>
@@ -434,7 +434,7 @@ export default function SignIn() {
   }
 
   const inputCardClass =
-    "w-full rounded-lg border border-slate-100 bg-white px-5 py-3.5 text-sm font-medium text-slate-900 placeholder:font-normal placeholder:text-slate-400 shadow-[0_6px_22px_rgba(15,23,42,0.05)] outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15";
+    "w-full rounded-lg border border-slate-100 bg-white px-4 py-3.5 text-base font-medium text-slate-900 placeholder:font-normal placeholder:text-slate-400 shadow-[0_6px_22px_rgba(15,23,42,0.05)] outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 sm:px-5 sm:text-sm";
 
   return (
     <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-slate-900 px-4 py-8 sm:px-8 sm:py-12">
@@ -534,9 +534,9 @@ export default function SignIn() {
         />
 
         {/* Main White / Slate-50 Card */}
-        <section className="flex min-h-[560px] flex-col rounded-[26px] bg-[#f8fafc] px-6 py-7 shadow-[0_28px_80px_rgba(2,6,23,0.45)] sm:px-12 sm:py-10 lg:px-16 lg:py-11">
+        <section className="flex flex-col rounded-[24px] bg-[#f8fafc] px-5 py-6 shadow-[0_28px_80px_rgba(2,6,23,0.45)] sm:rounded-[26px] sm:px-12 sm:py-10 lg:min-h-[560px] lg:px-16 lg:py-11">
           {/* Card Top Header: Logo Left + Pill Switch Right */}
-          <header className="flex items-center justify-between gap-4">
+          <header className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <div className="relative flex h-9 w-9 items-center justify-center rounded-full border-2 border-slate-900 bg-white shadow-2xs">
                 <span className="text-sm font-extrabold text-emerald-600">
@@ -556,14 +556,14 @@ export default function SignIn() {
               type="button"
               disabled={busy}
               onClick={toggleMode}
-              className="rounded-full border border-slate-300/90 bg-white/70 px-7 py-2 text-xs font-semibold text-slate-500 transition hover:border-emerald-600 hover:bg-white hover:text-emerald-700 disabled:opacity-60"
+              className="rounded-full border border-slate-300/90 bg-white/70 px-5 py-2 text-xs font-semibold text-slate-500 transition hover:border-emerald-600 hover:bg-white hover:text-emerald-700 disabled:opacity-60 sm:px-7"
             >
               {registering ? "Log in" : "Register"}
             </button>
           </header>
 
           {/* Card Center Content: Form Left + Isometric Illustration Right */}
-          <div className="my-auto grid items-center gap-10 pb-2 pt-8 lg:grid-cols-[1fr_1.12fr] lg:gap-8 lg:pt-6">
+          <div className="my-auto grid items-center gap-8 pb-1 pt-6 lg:grid-cols-[1fr_1.12fr] lg:gap-8 lg:pb-2 lg:pt-6">
             {/* Left Column: Clean Auth Form */}
             <div className="mx-auto w-full max-w-[360px] lg:mx-0 lg:ml-4">
               {/* Form Header */}

@@ -414,7 +414,71 @@ function Income() {
             </div>
           </div>
 
-          <div className="overflow-x-auto">
+          {/* Mobile Card List */}
+          <div className="md:hidden">
+            {filteredIncomeList.length === 0 ? (
+              <div className="px-6 py-12 text-center text-sm text-slate-500">
+                {selectedMonth
+                  ? "No income records match the selected month."
+                  : "No income records yet. Click Add Income to create your first one."}
+              </div>
+            ) : (
+              <div className="space-y-4 p-4 sm:p-6">
+                {filteredIncomeList.map((income) => (
+                  <article
+                    key={income.id}
+                    className="rounded-xl border border-slate-200 p-4 transition hover:border-slate-300 hover:bg-slate-50"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h4 className="text-base font-semibold text-slate-950">
+                            {income.title}
+                          </h4>
+                          <span className="inline-flex rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+                            {income.category}
+                          </span>
+                        </div>
+                        <p className="mt-1.5 text-sm text-slate-500">
+                          {income.note || "No note added"}
+                        </p>
+                        <p className="mt-2 text-xs font-medium text-slate-500">
+                          {formatDate(income.date)} •{" "}
+                          <span className="capitalize">{income.status}</span>
+                        </p>
+                      </div>
+
+                      <p className="shrink-0 text-lg font-bold text-emerald-700">
+                        +{formatMoney(income.amount)}
+                      </p>
+                    </div>
+
+                    <div className="mt-4 flex justify-end gap-2 border-t border-slate-100 pt-3">
+                      <button
+                        type="button"
+                        onClick={() => handleEdit(income)}
+                        disabled={busy}
+                        className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(income.id)}
+                        disabled={busy}
+                        className="rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-50"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Desktop Table */}
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[820px]">
               <thead className="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
                 <tr>
