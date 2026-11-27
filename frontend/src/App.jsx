@@ -39,7 +39,21 @@ function FinanceApp() {
 
 function App() {
   const { user, loading } = useAuth();
-  if (loading) return <main className="p-8" role="status">Restoring your session…</main>;
+  if (loading) {
+    return (
+      <main
+        className="flex min-h-screen flex-col items-center justify-center gap-3 bg-slate-50 px-4"
+        role="status"
+      >
+        <div className="flex h-11 w-11 animate-pulse items-center justify-center rounded-xl bg-slate-950 text-lg font-extrabold text-white shadow-sm">
+          M
+        </div>
+        <p className="text-sm font-semibold text-slate-600">
+          Restoring your session…
+        </p>
+      </main>
+    );
+  }
   if (!user) return <SignIn />;
   return <FinanceProvider key={user.userId} userId={user.userId}><FinanceApp /></FinanceProvider>;
 }
