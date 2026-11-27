@@ -10,7 +10,7 @@ MoneyWise Tracker is a personal finance web application built with React and Vit
 - Reports page with day, week, month, and year filters for income vs. expense analysis.
 - Savings goals with target dates, progress tracking, funding from the current balance, and completed-goal clearing.
 - Authenticated backend storage for income, expenses, and categories, with cookie-based session restoration.
-- Browser storage for the savings demo, separated by account.
+- Account-scoped savings goals and allocations stored in MySQL.
 - Responsive navigation and layouts for desktop and smaller screens.
 
 ## Tech Stack
@@ -20,7 +20,7 @@ MoneyWise Tracker is a personal finance web application built with React and Vit
 - React Router
 - Tailwind CSS
 - Lucide React icons
-- Express/MySQL backend for financial records; browser `localStorage` for savings demo data
+- Express/MySQL backend for financial records and savings goals
 
 ## Repository Structure
 
@@ -113,5 +113,5 @@ Copy `.env.example` to `.env.local` only if you need different API settings. For
 ## Notes
 
 - The app requires the MoneyWise backend and MySQL.
-- Income, expenses, and categories belong to the signed-in account. Savings demo data stays in the current browser.
+- Income, expenses, categories and savings goals belong to the signed-in account.
 - The dashboard, reports, income, expense, and savings pages all read and update shared finance state through `FinanceContext`.

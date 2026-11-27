@@ -8,10 +8,11 @@ export function setAccessToken(token) {
 }
 
 export class ApiError extends Error {
-  constructor(message, status) {
+  constructor(message, status, body) {
     super(message);
     this.name = "ApiError";
     this.status = status;
+    this.body = body;
   }
 }
 
@@ -35,7 +36,7 @@ async function send(path, { body, headers, ...options } = {}) {
 
   const data = await response.json().catch(() => null);
   if (!response.ok) {
-    throw new ApiError(data?.error || `Request failed (${response.status}).`, response.status);
+    throw new ApiError(data?.error || `Request failed (${response.status}).`, response.status, data);
   }
   if (data === null && response.status !== 204) {
     throw new ApiError("The server returned an unexpected response. Check the API URL.", response.status);

@@ -64,7 +64,7 @@ Open **http://127.0.0.1:5173/**. Demo login: `demo@moneywise.local` / `MoneyWise
 
 Connected features: registration, login, session restoration, logout, income and expense creation/editing/deletion, categories, dashboard totals, and reports. Income supports month filtering; expenses support category and month filtering. Refreshing reloads income and expenses from MySQL.
 
-Savings goals remain a browser-only demo, stored separately for each account. Receipt uploads are not implemented. Existing `financeData` browser records are not imported into MySQL.
+Savings goals and contributions use the authenticated savings API. Receipt uploads are not implemented. Existing `financeData` browser records are not imported into MySQL.
 
 To stop the local database without deleting its data: `docker compose -p moneywise-local stop`.
 
