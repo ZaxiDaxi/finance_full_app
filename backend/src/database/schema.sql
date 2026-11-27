@@ -34,7 +34,6 @@ CREATE TABLE IF NOT EXISTS incomes (
     description TEXT,
     amount DECIMAL(10,2) NOT NULL,
     income_date DATE NOT NULL,
-    status ENUM('pending', 'cleared') DEFAULT 'pending',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         ON UPDATE CURRENT_TIMESTAMP,
@@ -56,7 +55,6 @@ CREATE TABLE IF NOT EXISTS expenses (
     description TEXT,
     amount DECIMAL(10,2) NOT NULL,
     expense_date DATE NOT NULL,
-    status ENUM('pending', 'cleared') DEFAULT 'pending',
     image_filename VARCHAR(255),
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP

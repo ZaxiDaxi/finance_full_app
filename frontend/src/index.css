@@ -144,7 +144,8 @@ a {
   color: var(--mw-text-subtle);
 }
 
-.mw-input:focus {
+.mw-input:focus,
+.mw-input[aria-expanded="true"] {
   border-color: #ec7195;
   box-shadow: 0 0 0 3px rgba(236, 113, 149, 0.16);
 }

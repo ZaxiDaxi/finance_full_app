@@ -57,6 +57,21 @@ function getAmount(item) {
   return Number(item.amount) || 0;
 }
 
+function getTopCategory(records) {
+  const totals = new Map();
+  records.forEach((item) => {
+    const category = item.category || "Other";
+    totals.set(category, (totals.get(category) || 0) + getAmount(item));
+  });
+  let top = null;
+  totals.forEach((amount, category) => {
+    if (!top || amount > top.amount) {
+      top = { category, amount };
+    }
+  });
+  return top;
+}
+
 function formatSmartMoney(value) {
   const num = Number(value) || 0;
   return Number.isInteger(num)
@@ -382,17 +397,20 @@ function Dashboard() {
       ? Math.min((totalSaved / totalSavingsTarget) * 100, 100)
       : 0;
 
-  const clearedIncome = incomes
-    .filter((item) => item.status === "cleared")
-    .reduce((sum, item) => sum + getAmount(item), 0);
-  const clearedIncomePct =
-    totalIncome > 0 ? Math.round((clearedIncome / totalIncome) * 100) : 0;
+  const topIncomeCategory = useMemo(() => getTopCategory(incomes), [incomes]);
+  const topIncomeCategoryPct =
+    totalIncome > 0 && topIncomeCategory
+      ? Math.round((topIncomeCategory.amount / totalIncome) * 100)
+      : 0;
 
-  const clearedExpenses = expenses
-    .filter((item) => item.status === "cleared")
-    .reduce((sum, item) => sum + getAmount(item), 0);
-  const clearedExpensePct =
-    totalExpenses > 0 ? Math.round((clearedExpenses / totalExpenses) * 100) : 0;
+  const topExpenseCategory = useMemo(
+    () => getTopCategory(expenses),
+    [expenses],
+  );
+  const topExpenseCategoryPct =
+    totalExpenses > 0 && topExpenseCategory
+      ? Math.round((topExpenseCategory.amount / totalExpenses) * 100)
+      : 0;
 
   const groupedRecentTransactions = useMemo(() => {
     const combined = [
@@ -990,57 +1008,61 @@ function Dashboard() {
             </div>
           </section>
 
-          {/* 3. Bottom 2 Horizontal Progress Cards (Cleared Income & Cleared Expense) */}
+          {/* 3. Bottom 2 Horizontal Progress Cards (Top Income & Expense Categories) */}
           <section
-            aria-label="Cleared cash flow status"
+            aria-label="Top income and expense categories"
             className="grid grid-cols-1 gap-6 md:grid-cols-2"
           >
             <article className="mw-card flex flex-col justify-between p-6">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-[var(--mw-text-muted)]">
-                  Cleared Income
+              <div className="flex items-center justify-between gap-2">
+                <span className="shrink-0 text-xs font-medium text-[var(--mw-text-muted)]">
+                  Top Income Category
                 </span>
-                <TrendingUp className="h-4 w-4 text-[var(--mw-text-subtle)]" />
+                <span className="truncate rounded-full bg-[#ec7195]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[var(--mw-pink-text)]">
+                  {topIncomeCategory ? topIncomeCategory.category : "No data"}
+                </span>
               </div>
 
               <div className="mt-4 flex items-baseline justify-between gap-3">
                 <h3 className="text-3xl font-extrabold tracking-tight text-[var(--mw-text)]">
-                  {formatSmartMoney(clearedIncome)}
+                  {formatSmartMoney(topIncomeCategory?.amount || 0)}
                 </h3>
                 <span className="text-xs font-bold text-[var(--mw-positive)]">
-                  {clearedIncomePct}%
-                </span>
-              </div>
-
-              <div className="mt-5 h-2 w-full overflow-hidden rounded-full bg-[var(--mw-track)]">
-                <div
-                  className="h-full rounded-full bg-[#858df4] transition-all duration-500"
-                  style={{ width: `${Math.min(clearedIncomePct, 100)}%` }}
-                />
-              </div>
-            </article>
-
-            <article className="mw-card flex flex-col justify-between p-6">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-[var(--mw-text-muted)]">
-                  Cleared Expense
-                </span>
-                <TrendingUp className="h-4 w-4 text-[var(--mw-text-subtle)]" />
-              </div>
-
-              <div className="mt-4 flex items-baseline justify-between gap-3">
-                <h3 className="text-3xl font-extrabold tracking-tight text-[var(--mw-text)]">
-                  {formatSmartMoney(clearedExpenses)}
-                </h3>
-                <span className="text-xs font-bold text-[var(--mw-positive)]">
-                  {clearedExpensePct}%
+                  {topIncomeCategoryPct}% of income
                 </span>
               </div>
 
               <div className="mt-5 h-2 w-full overflow-hidden rounded-full bg-[var(--mw-track)]">
                 <div
                   className="h-full rounded-full bg-[#ec7195] transition-all duration-500"
-                  style={{ width: `${Math.min(clearedExpensePct, 100)}%` }}
+                  style={{ width: `${Math.min(topIncomeCategoryPct, 100)}%` }}
+                />
+              </div>
+            </article>
+
+            <article className="mw-card flex flex-col justify-between p-6">
+              <div className="flex items-center justify-between gap-2">
+                <span className="shrink-0 text-xs font-medium text-[var(--mw-text-muted)]">
+                  Top Expense Category
+                </span>
+                <span className="truncate rounded-full bg-[#858df4]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[var(--mw-blue-text)]">
+                  {topExpenseCategory ? topExpenseCategory.category : "No data"}
+                </span>
+              </div>
+
+              <div className="mt-4 flex items-baseline justify-between gap-3">
+                <h3 className="text-3xl font-extrabold tracking-tight text-[var(--mw-text)]">
+                  {formatSmartMoney(topExpenseCategory?.amount || 0)}
+                </h3>
+                <span className="text-xs font-bold text-[var(--mw-blue-text)]">
+                  {topExpenseCategoryPct}% of expenses
+                </span>
+              </div>
+
+              <div className="mt-5 h-2 w-full overflow-hidden rounded-full bg-[var(--mw-track)]">
+                <div
+                  className="h-full rounded-full bg-[#858df4] transition-all duration-500"
+                  style={{ width: `${Math.min(topExpenseCategoryPct, 100)}%` }}
                 />
               </div>
             </article>
@@ -1103,7 +1125,9 @@ function Dashboard() {
                                   "Transaction"}
                               </p>
                               <p className="mt-0.5 truncate text-[11px] font-medium capitalize text-[var(--mw-text-subtle)]">
-                                {tx.category || tx.type} • {tx.status}
+                                {tx.category
+                                  ? `${tx.category} • ${tx.type}`
+                                  : tx.type}
                               </p>
                             </div>
                           </div>

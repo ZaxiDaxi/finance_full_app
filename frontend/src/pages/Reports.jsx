@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useFinance } from "../context/useFinance.jsx";
+import MonthPicker from "../components/MonthPicker.jsx";
 
 const currencyFormatter = new Intl.NumberFormat("en-US", {
   style: "currency",
@@ -319,12 +320,12 @@ function Reports() {
               )}
 
               {periodType === "month" && (
-                <input
+                <MonthPicker
                   id="report-period-value"
-                  type="month"
                   value={selectedMonth}
-                  onChange={(event) => setSelectedMonth(event.target.value)}
-                  className="mw-input"
+                  onChange={setSelectedMonth}
+                  placeholder="MM / YYYY"
+                  allowClear={false}
                 />
               )}
 
