@@ -1,19 +1,36 @@
 import { NavLink, useLocation } from "react-router-dom";
 import { useEffect, useState } from "react";
-import { ChevronDown, LogOut, Menu, X } from "lucide-react";
+import {
+  BarChart2,
+  Briefcase,
+  ChevronDown,
+  Home,
+  LogOut,
+  Menu,
+  Moon,
+  Receipt,
+  RefreshCw,
+  Sun,
+  Target,
+  X,
+} from "lucide-react";
 import { useAuth } from "../context/useAuth.js";
+import { useFinance } from "../context/useFinance.jsx";
+import { useTheme } from "../context/useTheme.js";
 import profileImage from "../assets/images.jpeg";
 
 const mainLinks = [
-  { to: "/", label: "Dashboard", icon: "dashboard", end: true },
-  { to: "/income", label: "Income", icon: "payments" },
-  { to: "/expense", label: "Expense", icon: "receipt_long" },
-  { to: "/reports", label: "Reports", icon: "analytics" },
-  { to: "/savings-goals", label: "Savings Goals", icon: "savings" },
+  { to: "/", label: "Dashboard", Icon: Home, end: true },
+  { to: "/income", label: "Income", Icon: Briefcase },
+  { to: "/expense", label: "Expenses", Icon: Receipt },
+  { to: "/reports", label: "Reports", Icon: BarChart2 },
+  { to: "/savings-goals", label: "Savings Goals", Icon: Target },
 ];
 
 function Navbar() {
   const { user, signOut } = useAuth();
+  const { reload, loading } = useFinance();
+  const { isDark, toggleTheme } = useTheme();
   const location = useLocation();
   const [openAtPath, setOpenAtPath] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -61,199 +78,223 @@ function Navbar() {
         : location.pathname.startsWith(link.to),
     ) || mainLinks[0];
 
-  const desktopLinkClass = ({ isActive }) =>
-    `flex items-center gap-3 rounded-lg px-4 py-3 transition duration-150 active:scale-95 ${
-      isActive
-        ? "bg-emerald-50 text-emerald-700 font-bold"
-        : "text-slate-600 hover:bg-slate-100 hover:text-slate-950"
-    }`;
-
-  const mobileLinkClass = ({ isActive }) =>
-    `flex items-center justify-between rounded-xl px-3.5 py-3 text-sm transition ${
-      isActive
-        ? "bg-emerald-50 font-bold text-emerald-700"
-        : "font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-950"
-    }`;
-
   return (
     <>
-      {/* Desktop Left Sidebar */}
+      {/* Desktop Slim Left Icon Rail */}
       <nav
         aria-label="Sidebar navigation"
-        className="fixed left-0 top-0 z-50 hidden h-screen w-64 flex-col border-r border-slate-200 bg-white py-6 shadow-sm md:flex"
+        className="fixed left-0 top-0 z-50 hidden h-screen w-20 flex-col items-center justify-between border-r border-[var(--mw-border)] bg-[var(--mw-sidebar-bg)] py-7 transition-colors md:flex"
       >
-        <div className="mb-8 flex items-center gap-3 px-6">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-950 font-bold text-white shadow-sm">
-            M
-          </div>
+        <NavLink
+          to="/"
+          title="MoneyWise Dashboard"
+          className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-tr from-[#ec7195] to-[#858df4] text-sm font-extrabold text-white shadow-lg shadow-[#ec7195]/20 transition hover:scale-105"
+        >
+          M
+        </NavLink>
 
-          <div>
-            <h1 className="text-lg font-bold leading-tight text-slate-950">
-              MoneyWise Tracker
-            </h1>
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Personal Finance
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-1 flex-col gap-1 px-4">
-          {mainLinks.map((link) => (
+        <div className="flex w-full flex-col items-center gap-3">
+          {mainLinks.map(({ to, label, Icon, end }) => (
             <NavLink
-              key={link.to}
-              to={link.to}
-              end={link.end}
-              className={desktopLinkClass}
+              key={to}
+              to={to}
+              end={end}
+              aria-label={label}
+              title={label}
+              className={({ isActive }) =>
+                `group relative flex h-12 w-full items-center justify-center transition ${
+                  isActive
+                    ? "text-[#ec7195]"
+                    : "text-[var(--mw-text-subtle)] hover:text-[var(--mw-text)]"
+                }`
+              }
             >
-              <span className="material-symbols-outlined">{link.icon}</span>
-              <span>{link.label}</span>
+              {({ isActive }) => (
+                <>
+                  {isActive && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute left-0 top-1/2 h-7 w-[3.5px] -translate-y-1/2 rounded-r-full bg-[#ec7195] shadow-[0_0_12px_rgba(236,113,149,0.9)]"
+                    />
+                  )}
+                  <Icon className="h-[21px] w-[21px]" strokeWidth={1.9} />
+                  <span className="pointer-events-none absolute left-16 z-50 whitespace-nowrap rounded-lg bg-[var(--mw-tooltip-bg)] px-2.5 py-1 text-xs font-semibold text-white opacity-0 shadow-xl transition-opacity duration-150 group-hover:opacity-100">
+                    {label}
+                  </span>
+                </>
+              )}
             </NavLink>
           ))}
         </div>
+
+        <button
+          type="button"
+          disabled={busy}
+          onClick={logout}
+          aria-label="Sign out"
+          title="Sign out"
+          className="group relative flex h-11 w-11 items-center justify-center rounded-xl text-[var(--mw-text-subtle)] transition hover:bg-[var(--mw-hover)] hover:text-[#ec7195] disabled:opacity-50"
+        >
+          <LogOut className="h-5 w-5" strokeWidth={1.9} />
+          <span className="pointer-events-none absolute left-16 z-50 whitespace-nowrap rounded-lg bg-[var(--mw-tooltip-bg)] px-2.5 py-1 text-xs font-semibold text-white opacity-0 shadow-xl transition-opacity duration-150 group-hover:opacity-100">
+            {busy ? "Signing out…" : "Sign out"}
+          </span>
+        </button>
       </nav>
 
-      {/* Top Header Bar (Mobile + Desktop) */}
-      <header className="fixed left-0 top-0 z-50 flex h-18 w-full items-center justify-between border-b border-slate-200 bg-white/95 px-4 shadow-2xs backdrop-blur-md sm:px-6 md:left-64 md:h-20 md:w-[calc(100%-16rem)] md:bg-slate-50 md:backdrop-blur-none">
-        {/* Mobile Brand Link */}
-        <NavLink
-          to="/"
-          onClick={closeMenu}
-          className="flex items-center gap-2.5 md:hidden"
-        >
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-950 text-sm font-bold text-white shadow-2xs">
-            M
-          </div>
-          <div>
-            <h1 className="text-base font-bold leading-tight text-slate-950">
-              MoneyWise
-            </h1>
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-              Tracker
-            </p>
-          </div>
-        </NavLink>
-
-        <div className="hidden md:block" />
-
-        {/* Desktop Profile + Sign Out */}
-        <div className="hidden items-center gap-5 md:flex">
-          <div className="flex items-center gap-3">
-            <img
-              src={profileImage}
-              alt=""
-              className="h-10 w-10 rounded-full object-cover ring-2 ring-white"
-            />
-            <span className="text-sm font-semibold text-slate-900">
-              {user.username}
-            </span>
-          </div>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={logout}
-            className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-800 transition hover:bg-slate-100 disabled:opacity-60"
+      {/* Top Header Bar */}
+      <header
+        style={{ backgroundColor: "var(--mw-header-bg)" }}
+        className="fixed left-0 top-0 z-40 flex h-20 w-full items-center justify-between gap-4 border-b border-[var(--mw-border)] px-4 backdrop-blur-md transition-colors sm:px-7 md:left-20 md:w-[calc(100%-5rem)] md:border-b-0 xl:px-10"
+      >
+        {/* Left: Page Title */}
+        <div className="flex items-center gap-3">
+          <NavLink
+            to="/"
+            onClick={closeMenu}
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-[#ec7195] to-[#858df4] text-xs font-extrabold text-white shadow-md md:hidden"
           >
-            {busy ? "Signing out…" : "Sign out"}
-          </button>
+            M
+          </NavLink>
+          <h1 className="text-xl font-bold tracking-tight text-[var(--mw-text)] sm:text-2xl xl:text-[26px]">
+            {activeItem.label}
+          </h1>
         </div>
 
-        {/* Mobile Dropdown Trigger Button */}
-        <div className="flex items-center gap-2 md:hidden">
+        {/* Right: Day/Night Toggle, Profile & Sync */}
+        <div className="flex items-center gap-2.5 sm:gap-4">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={isDark ? "Switch to day mode" : "Switch to night mode"}
+            title={isDark ? "Switch to Day Mode" : "Switch to Night Mode"}
+            className="inline-flex items-center gap-2 rounded-full border border-[var(--mw-border-strong)] bg-[var(--mw-surface-inner)] px-3.5 py-2 text-xs font-bold text-[var(--mw-text)] transition hover:border-[#ec7195]/60"
+          >
+            {isDark ? (
+              <>
+                <Sun className="h-4 w-4 text-amber-400" strokeWidth={2} />
+                <span className="hidden sm:inline">Day mode</span>
+              </>
+            ) : (
+              <>
+                <Moon className="h-4 w-4 text-[#858df4]" strokeWidth={2} />
+                <span className="hidden sm:inline">Night mode</span>
+              </>
+            )}
+          </button>
+
           <button
             type="button"
             onClick={toggleMenu}
             aria-expanded={menuOpen}
-            aria-controls="mobile-dropdown-menu"
-            aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
-            className="inline-flex items-center gap-2.5 rounded-full border border-slate-200 bg-slate-50 py-1.5 pl-2 pr-3 text-sm font-semibold text-slate-800 shadow-2xs transition hover:border-emerald-300 hover:bg-white active:scale-[0.98]"
+            aria-controls="account-navigation-menu"
+            aria-label={menuOpen ? "Close account menu" : "Open account menu"}
+            className="flex items-center gap-2 rounded-full py-1 pl-1 pr-2 transition hover:bg-[var(--mw-hover)]"
           >
-            <img
-              src={profileImage}
-              alt=""
-              className="h-7 w-7 rounded-full object-cover"
-            />
-            <span className="max-w-[110px] truncate text-xs font-bold text-slate-800">
-              {activeItem.label}
+            <span className="rounded-full bg-gradient-to-tr from-[#ec7195] via-[#a88beb] to-[#858df4] p-[2px] shadow-md shadow-[#ec7195]/20">
+              <img
+                src={profileImage}
+                alt=""
+                className="block h-9 w-9 rounded-full border-2 border-[var(--mw-bg)] object-cover sm:h-10 sm:w-10"
+              />
             </span>
             <ChevronDown
-              className={`h-4 w-4 text-slate-500 transition-transform duration-200 ${
-                menuOpen ? "rotate-180 text-emerald-700" : ""
+              className={`h-4 w-4 text-[var(--mw-text-muted)] transition-transform duration-200 ${
+                menuOpen ? "rotate-180 text-[#ec7195]" : ""
               }`}
             />
-            <span className="ml-0.5 flex h-6 w-6 items-center justify-center rounded-full bg-slate-900 text-white">
-              {menuOpen ? (
-                <X className="h-3.5 w-3.5" />
-              ) : (
-                <Menu className="h-3.5 w-3.5" />
-              )}
-            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={reload}
+            disabled={loading}
+            title="Sync records"
+            aria-label="Sync records"
+            className="hidden h-9 w-9 items-center justify-center rounded-xl text-[var(--mw-text-muted)] transition hover:bg-[var(--mw-hover)] hover:text-[var(--mw-text)] disabled:opacity-50 sm:flex"
+          >
+            <RefreshCw
+              className={`h-[18px] w-[18px] ${loading ? "animate-spin text-[#ec7195]" : ""}`}
+              strokeWidth={1.8}
+            />
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleMenu}
+            aria-label={menuOpen ? "Close menu" : "Open menu"}
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--mw-border-strong)] bg-[var(--mw-surface-inner)] text-[var(--mw-text)] md:hidden"
+          >
+            {menuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
           </button>
         </div>
 
-        {/* Error Alert (Desktop) */}
         {error && (
           <p
             role="alert"
-            className="absolute right-4 top-20 hidden rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700 shadow-md md:block"
+            className="absolute right-6 top-20 rounded-xl border border-rose-500/30 bg-[var(--mw-surface)] px-4 py-2.5 text-xs font-medium text-rose-500 shadow-xl"
           >
             {error}
           </p>
         )}
       </header>
 
-      {/* Mobile Dropdown Backdrop + Menu Panel */}
+      {/* Account & Mobile Navigation Popover */}
       {menuOpen && (
-        <div className="fixed inset-0 z-40 md:hidden">
-          {/* Tap-outside Backdrop */}
+        <div className="fixed inset-0 z-40">
           <div
             aria-hidden="true"
             onClick={closeMenu}
-            className="fixed inset-0 bg-slate-950/30 backdrop-blur-[2px]"
+            className="fixed inset-0 bg-black/35 backdrop-blur-[2px]"
           />
 
-          {/* Dropdown Menu Card */}
           <nav
-            id="mobile-dropdown-menu"
-            aria-label="Mobile navigation"
-            className="fixed left-3 right-3 top-[4.75rem] z-50 overflow-hidden rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl shadow-slate-950/20 sm:left-auto sm:right-6 sm:w-80"
+            id="account-navigation-menu"
+            aria-label="Account and navigation menu"
+            className="mw-card fixed left-4 right-4 top-20 z-50 overflow-hidden p-3.5 sm:left-auto sm:right-8 sm:w-80"
           >
-            {/* Signed-in Account Summary */}
-            <div className="mb-2 flex items-center gap-3 rounded-xl bg-slate-50 px-3.5 py-3">
-              <img
-                src={profileImage}
-                alt=""
-                className="h-10 w-10 shrink-0 rounded-full object-cover ring-2 ring-white"
-              />
+            <div className="mb-3 flex items-center gap-3 rounded-2xl bg-[var(--mw-surface-inner)] px-3.5 py-3">
+              <span className="rounded-full bg-gradient-to-tr from-[#ec7195] to-[#858df4] p-[2px]">
+                <img
+                  src={profileImage}
+                  alt=""
+                  className="h-10 w-10 rounded-full border-2 border-[var(--mw-surface)] object-cover"
+                />
+              </span>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-bold text-slate-950">
+                <p className="truncate text-sm font-bold text-[var(--mw-text)]">
                   {user.username}
                 </p>
-                <p className="truncate text-xs text-slate-500">
+                <p className="truncate text-xs text-[var(--mw-text-muted)]">
                   {user.email || "Personal Finance Account"}
                 </p>
               </div>
             </div>
 
-            {/* Navigation Links */}
+            {/* Links */}
             <div className="space-y-1 py-1">
-              {mainLinks.map((link) => (
+              {mainLinks.map(({ to, label, Icon, end }) => (
                 <NavLink
-                  key={link.to}
-                  to={link.to}
-                  end={link.end}
+                  key={to}
+                  to={to}
+                  end={end}
                   onClick={closeMenu}
-                  className={mobileLinkClass}
+                  className={({ isActive }) =>
+                    `flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm transition ${
+                      isActive
+                        ? "bg-[#ec7195]/15 font-bold text-[var(--mw-pink-text)]"
+                        : "font-medium text-[var(--mw-text-secondary)] hover:bg-[var(--mw-hover)] hover:text-[var(--mw-text)]"
+                    }`
+                  }
                 >
                   {({ isActive }) => (
                     <>
                       <span className="flex items-center gap-3">
-                        <span className="material-symbols-outlined text-[20px]">
-                          {link.icon}
-                        </span>
-                        <span>{link.label}</span>
+                        <Icon className="h-4 w-4" />
+                        <span>{label}</span>
                       </span>
                       {isActive && (
-                        <span className="h-2 w-2 rounded-full bg-emerald-600" />
+                        <span className="h-2 w-2 rounded-full bg-[#ec7195]" />
                       )}
                     </>
                   )}
@@ -264,19 +305,18 @@ function Navbar() {
             {error && (
               <p
                 role="alert"
-                className="mt-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700"
+                className="mt-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-500"
               >
                 {error}
               </p>
             )}
 
-            {/* Divider + Sign Out */}
-            <div className="mt-2 border-t border-slate-100 pt-2">
+            <div className="mt-2.5 border-t border-[var(--mw-border)] pt-2.5">
               <button
                 type="button"
                 disabled={busy}
                 onClick={logout}
-                className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-semibold text-rose-600 transition hover:border-rose-200 hover:bg-rose-50 disabled:opacity-60"
+                className="flex w-full items-center justify-center gap-2 rounded-xl border border-rose-500/25 bg-rose-500/10 px-4 py-2.5 text-sm font-semibold text-[var(--mw-pink-text)] transition hover:bg-rose-500/20 disabled:opacity-60"
               >
                 <LogOut className="h-4 w-4" />
                 <span>{busy ? "Signing out…" : "Sign out"}</span>

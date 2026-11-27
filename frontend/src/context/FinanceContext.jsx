@@ -153,6 +153,7 @@ export function FinanceProvider({ children, userId }) {
     addExpense: (data) => saveRecord("expense", data),
     updateExpense: (id, data) => saveRecord("expense", data, id),
     deleteExpense: (id) => deleteRecord("expense", id),
+    addIncomeCategory: (name) => createCategory("income", name),
     addExpenseCategory: (name) => createCategory("expense", name),
     addSavingsGoal, feedSavingsGoal, clearCompletedSavingsGoal,
   };
