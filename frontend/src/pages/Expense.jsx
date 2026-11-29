@@ -3,6 +3,8 @@ import { useFinance } from "../context/useFinance.jsx";
 import SummaryCard from "../components/SummaryCard.jsx";
 import ActionButton from "../components/ActionButton.jsx";
 import MonthPicker from "../components/MonthPicker.jsx";
+import FeedbackBanner from "../components/FeedbackBanner.jsx";
+import ConfirmDeleteModal from "../components/ConfirmDeleteModal.jsx";
 
 const currencyFormatter = new Intl.NumberFormat("en-US", {
   style: "currency",
@@ -72,6 +74,8 @@ function Expense() {
   const firstCategory = expenseCategories[0] || "";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [feedback, setFeedback] = useState("");
+  const [pendingDelete, setPendingDelete] = useState(null);
 
   const [formData, setFormData] = useState(getEmptyForm(firstCategory));
   const [newCategory, setNewCategory] = useState("");
@@ -129,6 +133,7 @@ function Expense() {
 
   function openAddForm() {
     setError("");
+    setFeedback("");
     setFormData(getEmptyForm(categoryOptions[0] || ""));
     setNewCategory("");
     setEditingId(null);
@@ -166,7 +171,10 @@ function Expense() {
     const typedCategory = newCategory.trim();
     const chosenCategory = typedCategory || formData.category;
 
-    if (!chosenCategory) return;
+    if (!chosenCategory) {
+      setError("Please select or enter a category.");
+      return;
+    }
 
     const expenseData = {
       title: formData.title,
@@ -175,13 +183,21 @@ function Expense() {
       date: formData.date,
       note: formData.note,
     };
+    const isUpdating = Boolean(editingId);
+    const savedTitle = expenseData.title.trim() || "Untitled Expense";
 
     setBusy(true);
     setError("");
+    setFeedback("");
     try {
-      if (editingId) await updateExpense(editingId, expenseData);
+      if (isUpdating) await updateExpense(editingId, expenseData);
       else await addExpense(expenseData);
       resetForm();
+      setFeedback(
+        isUpdating
+          ? `Expense "${savedTitle}" (${formatMoney(expenseData.amount)}) updated successfully.`
+          : `Expense "${savedTitle}" (${formatMoney(expenseData.amount)}) created successfully.`,
+      );
     } catch (failure) {
       setError(failure.message);
     } finally {
@@ -191,6 +207,7 @@ function Expense() {
 
   function handleEdit(expense) {
     setError("");
+    setFeedback("");
     setFormData({
       title: expense.title,
       category: expense.category,
@@ -204,13 +221,28 @@ function Expense() {
     setShowForm(true);
   }
 
-  async function handleDelete(id) {
+  function requestDelete(expense) {
+    if (busy) return;
+    setError("");
+    setFeedback("");
+    setPendingDelete(expense);
+  }
+
+  async function handleConfirmDelete() {
+    if (!pendingDelete || busy) return;
+    const target = pendingDelete;
     setBusy(true);
     setError("");
+    setFeedback("");
     try {
-      await deleteExpense(id);
-      if (editingId === id) resetForm();
+      await deleteExpense(target.id);
+      if (editingId === target.id) resetForm();
+      setPendingDelete(null);
+      setFeedback(
+        `Expense "${target.title}" (${formatMoney(target.amount)}) deleted.`,
+      );
     } catch (failure) {
+      setPendingDelete(null);
       setError(failure.message);
     } finally {
       setBusy(false);
@@ -413,6 +445,11 @@ function Expense() {
           <ActionButton onClick={openAddForm} text="Add Expense" />
         </section>
 
+        <FeedbackBanner
+          message={feedback}
+          onDismiss={() => setFeedback("")}
+        />
+
         <section className="mb-7 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-4">
           <SummaryCard
             title="Total Expense"
@@ -597,7 +634,7 @@ function Expense() {
 
                           <button
                             type="button"
-                            onClick={() => handleDelete(expense.id)}
+                            onClick={() => requestDelete(expense)}
                             disabled={busy}
                             className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2 text-xs font-semibold text-[var(--mw-pink-text)] transition hover:bg-rose-500/20"
                           >
@@ -613,6 +650,30 @@ function Expense() {
           </article>
         </section>
       </div>
+
+      <ConfirmDeleteModal
+        open={Boolean(pendingDelete)}
+        title="Delete Expense?"
+        description={
+          pendingDelete
+            ? `Are you sure you want to delete "${pendingDelete.title}"? This action cannot be undone.`
+            : ""
+        }
+        itemTitle={pendingDelete?.title}
+        itemCategory={pendingDelete?.category}
+        itemDate={pendingDelete ? formatDate(pendingDelete.date) : ""}
+        itemAmount={
+          pendingDelete ? formatExpenseAmount(pendingDelete.amount) : ""
+        }
+        amountTone="rose"
+        confirmLabel="Delete Expense"
+        pendingLabel="Deleting…"
+        busy={busy}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => {
+          if (!busy) setPendingDelete(null);
+        }}
+      />
     </main>
   );
 }

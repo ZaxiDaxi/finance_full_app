@@ -1,4 +1,4 @@
-import { createContext, useCallback, useEffect, useState } from "react";
+import { createContext, useCallback, useEffect, useRef, useState } from "react";
 import { apiRequest } from "../lib/api.js";
 
 const FinanceContext = createContext(null);
@@ -32,16 +32,21 @@ export function FinanceProvider({ children }) {
   const [expenses, setExpenses] = useState([]);
   const [categories, setCategories] = useState({ income: [], expense: [] });
   const [loading, setLoading] = useState(true);
+  const [syncing, setSyncing] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [reloadVersion, setReloadVersion] = useState(0);
   const [savingsGoals, setSavingsGoals] = useState([]);
   const [balance, setBalance] = useState(null);
+  const hasLoaded = useRef(false);
 
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
     async function load() {
-      setLoading(true);
+      if (!hasLoaded.current) {
+        setLoading(true);
+      }
+      setSyncing(true);
       setLoadError("");
       try {
         const options = { signal: controller.signal };
@@ -54,15 +59,22 @@ export function FinanceProvider({ children }) {
           apiRequest("/balance", options),
         ]);
         if (!active) return;
+        hasLoaded.current = true;
         setSavingsGoals(goals.data.map(normalizeGoal));
         setBalance(accountBalance.data);
         setIncomes(income.data.map((row) => normalizeRecord(row, "income")));
         setExpenses(expense.data.map((row) => normalizeRecord(row, "expense")));
         setCategories({ income: incomeCategories.data, expense: expenseCategories.data });
       } catch (error) {
-        if (active) setLoadError(error.message);
+        if (active && error.name !== "AbortError") {
+          hasLoaded.current = false;
+          setLoadError(error.message);
+        }
       } finally {
-        if (active) setLoading(false);
+        if (active) {
+          setLoading(false);
+          setSyncing(false);
+        }
       }
     }
     load();
@@ -144,7 +156,7 @@ export function FinanceProvider({ children }) {
     currentBalance: Number(balance?.available_balance || 0),
     incomeCategories: categories.income.map((item) => item.name),
     expenseCategories: categories.expense.map((item) => item.name),
-    loading, loadError, reload,
+    loading, syncing, loadError, reload,
     addIncome: (data) => saveRecord("income", data),
     updateIncome: (id, data) => saveRecord("income", data, id),
     deleteIncome: (id) => deleteRecord("income", id),
