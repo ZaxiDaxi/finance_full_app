@@ -32,7 +32,7 @@ const mainLinks = [
 
 function Navbar() {
   const { user, signOut } = useAuth();
-  const { reload, loading } = useFinance();
+  const { reload, loading, syncing } = useFinance();
   const { isDark, toggleTheme } = useTheme();
   const location = useLocation();
   const [openAtPath, setOpenAtPath] = useState(null);
@@ -226,13 +226,13 @@ function Navbar() {
           <button
             type="button"
             onClick={reload}
-            disabled={loading}
+            disabled={loading || syncing}
             title="Sync records"
             aria-label="Sync records"
             className="hidden h-9 w-9 items-center justify-center rounded-xl text-[var(--mw-text-muted)] transition hover:bg-[var(--mw-hover)] hover:text-[var(--mw-text)] disabled:opacity-50 sm:flex"
           >
             <RefreshCw
-              className={`h-[18px] w-[18px] ${loading ? "animate-spin text-[#ec7195]" : ""}`}
+              className={`h-[18px] w-[18px] ${loading || syncing ? "animate-spin text-[#ec7195]" : ""}`}
               strokeWidth={1.8}
             />
           </button>

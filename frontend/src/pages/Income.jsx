@@ -3,6 +3,8 @@ import { useFinance } from "../context/useFinance.jsx";
 import SummaryCard from "../components/SummaryCard.jsx";
 import ActionButton from "../components/ActionButton.jsx";
 import MonthPicker from "../components/MonthPicker.jsx";
+import FeedbackBanner from "../components/FeedbackBanner.jsx";
+import ConfirmDeleteModal from "../components/ConfirmDeleteModal.jsx";
 
 const currencyFormatter = new Intl.NumberFormat("en-US", {
   style: "currency",
@@ -66,6 +68,8 @@ function Income() {
   } = useFinance();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [feedback, setFeedback] = useState("");
+  const [pendingDelete, setPendingDelete] = useState(null);
   const [categoryNotice, setCategoryNotice] = useState("");
   const [newCategory, setNewCategory] = useState("");
 
@@ -152,6 +156,7 @@ function Income() {
 
   function openAddForm() {
     setError("");
+    setFeedback("");
     setCategoryNotice("");
     setNewCategory("");
     setFormData(getEmptyForm(allCategoryOptions[0] || "Salary"));
@@ -202,6 +207,7 @@ function Income() {
 
     setBusy(true);
     setError("");
+    setFeedback("");
     setCategoryNotice("");
 
     const incomeData = {
@@ -211,11 +217,18 @@ function Income() {
       date: formData.date,
       note: formData.note,
     };
+    const isUpdating = Boolean(editingId);
+    const savedTitle = incomeData.title.trim() || "Untitled Income";
 
     try {
-      if (editingId) await updateIncome(editingId, incomeData);
+      if (isUpdating) await updateIncome(editingId, incomeData);
       else await addIncome(incomeData);
       clearForm();
+      setFeedback(
+        isUpdating
+          ? `Income "${savedTitle}" (${formatMoney(incomeData.amount)}) updated successfully.`
+          : `Income "${savedTitle}" (${formatMoney(incomeData.amount)}) created successfully.`,
+      );
     } catch (failure) {
       setError(failure.message);
     } finally {
@@ -225,6 +238,7 @@ function Income() {
 
   function handleEdit(income) {
     setError("");
+    setFeedback("");
     setCategoryNotice("");
     setNewCategory("");
     setEditingId(income.id);
@@ -255,13 +269,28 @@ function Income() {
     setShowForm(true);
   }
 
-  async function handleDelete(id) {
+  function requestDelete(income) {
+    if (busy) return;
+    setError("");
+    setFeedback("");
+    setPendingDelete(income);
+  }
+
+  async function handleConfirmDelete() {
+    if (!pendingDelete || busy) return;
+    const target = pendingDelete;
     setBusy(true);
     setError("");
+    setFeedback("");
     try {
-      await deleteIncome(id);
-      if (editingId === id) clearForm();
+      await deleteIncome(target.id);
+      if (editingId === target.id) clearForm();
+      setPendingDelete(null);
+      setFeedback(
+        `Income "${target.title}" (${formatMoney(target.amount)}) deleted.`,
+      );
     } catch (failure) {
+      setPendingDelete(null);
       setError(failure.message);
     } finally {
       setBusy(false);
@@ -494,6 +523,11 @@ function Income() {
           <ActionButton onClick={openAddForm} text="Add Income" />
         </section>
 
+        <FeedbackBanner
+          message={feedback}
+          onDismiss={() => setFeedback("")}
+        />
+
         <section className="mb-7 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-4">
           <SummaryCard
             title="Total Income"
@@ -639,7 +673,7 @@ function Income() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleDelete(income.id)}
+                          onClick={() => requestDelete(income)}
                           disabled={busy}
                           className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-[var(--mw-pink-text)] transition hover:bg-rose-500/20"
                         >
@@ -721,7 +755,7 @@ function Income() {
 
                             <button
                               type="button"
-                              onClick={() => handleDelete(income.id)}
+                              onClick={() => requestDelete(income)}
                               disabled={busy}
                               className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-[var(--mw-pink-text)] transition hover:bg-rose-500/20"
                             >
@@ -738,6 +772,28 @@ function Income() {
           </article>
         </section>
       </div>
+
+      <ConfirmDeleteModal
+        open={Boolean(pendingDelete)}
+        title="Delete Income?"
+        description={
+          pendingDelete
+            ? `Are you sure you want to delete "${pendingDelete.title}"? This action cannot be undone.`
+            : ""
+        }
+        itemTitle={pendingDelete?.title}
+        itemCategory={pendingDelete?.category}
+        itemDate={pendingDelete ? formatDate(pendingDelete.date) : ""}
+        itemAmount={pendingDelete ? `+${formatMoney(pendingDelete.amount)}` : ""}
+        amountTone="positive"
+        confirmLabel="Delete Income"
+        pendingLabel="Deleting…"
+        busy={busy}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => {
+          if (!busy) setPendingDelete(null);
+        }}
+      />
     </main>
   );
 }
