@@ -1,4 +1,6 @@
-# MoneyWise frontend API guide
+# MoneyWise API reference
+
+Open [openapi.yaml](openapi.yaml) in a Swagger editor that supports OpenAPI 3.1 to browse operations, request fields, and response schemas. For a local authenticated request, log in with the session endpoint and use the returned access token as the bearer credential.
 
 Use `/api` as the base path, or `http://localhost:3000/api` when calling the development backend directly. Paths below are relative to that base unless marked otherwise. The existing [frontend API client](../frontend/src/lib/api.js) adds the base path, JSON content type, bearer token and cookie credentials.
 
@@ -16,7 +18,9 @@ Protected requests identify the user from `Authorization: Bearer <token>`. Omit 
 | POST `/auth/login` | Public. Send `email`, `password` | 200, `{ token, tokenType, expiresIn, user }`. Sets the refresh cookie. |
 | POST `/auth/refresh` | Refresh cookie, empty body | 200, `{ token, tokenType, expiresIn }`. Rotates the cookie. |
 | GET `/auth/me` | Bearer token | 200, `{ user }` |
-| POST `/auth/logout` | Bearer token and refresh cookie, empty body | 200, `{ message }`. Revokes the access token and clears the cookie. |
+| POST `/auth/logout` | Bearer token, empty body. Include the refresh cookie to revoke that session as well | 200, `{ message }`. Revokes the access token and clears the cookie. |
+
+Registration accepts a username of up to 50 characters, an email of up to 254 characters, and a password of at least 8 characters and at most 72 bytes.
 
 The session user contains `userId`, `username`, `email`, and `profileImage` (avatar filename or `null`). Token lifetime is in seconds. For direct browser requests use `credentials: "include"` so login, refresh and logout can exchange the HttpOnly cookie. The frontend client retries a protected request once after refreshing an expired token.
 
@@ -37,6 +41,8 @@ The session user contains `userId`, `username`, `email`, and `profileImage` (ava
 ```
 
 Refresh this endpoint after a successful transaction edit, goal allocation or funded goal deletion. An allocation moves money from available balance to savings. It does not create an expense.
+
+Period reports are calculated in the frontend from transaction records. To retrieve a month of transactions, request each personal list with inclusive dates, for example `GET /api/income?startDate=2026-11-01&endDate=2026-11-30`.
 
 ## Savings goals
 
@@ -121,7 +127,7 @@ Create income with an ID from GET `/income/categories`. For expenses, use an exp
 
 Category ID, title, amount and transaction date are required on create. Titles allow up to 150 characters. Amounts must be positive with at most eight integer digits and two decimal places. For date filters, the start and end dates are inclusive.
 
-The joined record exposes `id`, `user_id`, `title`, `description`, `amount`, `category_id`, `category_name`, `category_type`, and `income_date` or `expense_date`. Read the snake_case response fields even though write requests use camelCase.
+The joined record exposes `id`, `user_id`, `title`, `description`, `amount`, `category_id`, `category_name`, `category_type`, `created_at`, `updated_at`, and `income_date` or `expense_date`. Read the snake_case response fields even though write requests use camelCase.
 
 ## Categories, users and utilities
 
@@ -130,10 +136,10 @@ The joined record exposes `id`, `user_id`, `title`, `description`, `amount`, `ca
 | GET `/income/categories`, GET `/expense/categories` | Protected. Global and personal categories available for that transaction type | 200, `{ message, count, data }`. Rows contain `id, user_id, name, category_type`. |
 | POST `/income/category`, POST `/expense/category` | Protected. Send `{"name":"Freelance"}`. Names allow up to 100 characters. | 201, `{ message, data: { id, userId, name, categoryType } }` |
 | GET `/categories` | Protected. Personal categories across both types | 200, `{ message, count, data }` |
-| GET `/seedCategories` | Public. Global categories | 200, `{ message, count, data }` |
+| GET `/seedCategories` | Bearer token required by earlier middleware mounted under `/api`. Returns global categories | 200, `{ message, count, data }` |
 | GET `/users` | Public. All users | 200, `{ message, count, data }`. Rows contain `id, username, email, profile_image, created_at`. |
 | GET `/users/me` | Protected. Current user’s database record | 200, same envelope as `/users`, including the array |
-| POST `/users/me/avatar`, PUT `/users/me/avatar` | Protected. `multipart/form-data` with field `avatar` (valid JPEG, PNG, or WebP, max 2 MB) | 200, `{ message, user }`. Rejects unsupported types with 400 and oversized files with 413. |
+| POST `/users/me/avatar`, PUT `/users/me/avatar` | Protected. `multipart/form-data` with one file in `avatar` (aliases `profileImage` and `image`). Accepts JPEG, PNG, or WebP, max 2 MiB | 200, `{ message, user }`. Rejects unsupported types with 400 and oversized files with 413. |
 | DELETE `/users/me/avatar` | Protected. Removes the signed-in user's custom profile image | 200, `{ message, user }` |
 | GET `/uploads/avatars/:filename` | Public. Serves a validated uploaded avatar image | 200 image stream, or 404 |
 | GET `/` (outside /api) | Public. Server check | 200, plain text `Hello World!` |
