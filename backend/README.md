@@ -18,41 +18,51 @@ MoneyWise is an INFO653 course project. Its Express API stores account data in M
 
 ## Setup
 
-Install Node.js 20 or newer and start a local MySQL 8 server.
+Install Node.js 20 or newer. From the repository root, install the backend dependencies:
 
-1. From the repository root, enter the backend folder and install dependencies.
+```sh
+cd backend
+npm ci
+```
 
-   ```sh
-   cd backend
-   npm ci
-   ```
+Create a file named `.env` in `backend/`. Both database options require a `JWT_SECRET` for signing login tokens. Generate a value with the command below and save it as `JWT_SECRET=<generated value>` in that file.
 
-2. Create or edit `backend/.env`. The database setup script reads the `DB_*` settings, while the running API reads `DATABASE_URL`. Point both to the same database. Replace the example username and password with your local MySQL credentials in both places.
+```sh
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
 
-   ```dotenv
-   DB_HOST=127.0.0.1
-   DB_PORT=3306
-   DB_USER=your_username
-   DB_PASSWORD=your_password
-   DB_NAME=moneywise_tracker
-   DATABASE_URL=mysql://your_username:your_password@127.0.0.1:3306/moneywise_tracker
-   JWT_SECRET=replace_with_generated_value
-   ```
+### Option 1 — Layerbase cloud MySQL
 
-   Generate a signing secret with the following command and paste its output into `JWT_SECRET`. Use an account that can create the database and tables, and URL-encode any special characters in the password used in `DATABASE_URL`.
+MoneyWise uses a free cloud MySQL database hosted on Layerbase. Create a Layerbase account, log in, and open your MySQL database. Copy its MySQL connection string and paste the full value into `backend/.env`:
 
-   ```sh
-   node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
-   ```
+```dotenv
+DATABASE_URL="paste_your_layerbase_mysql_connection_string_here"
+```
 
-3. From `backend/`, initialize the database and start the API. On a fresh database, `npm run db:setup` creates all eight tables from [schema.sql](src/database/schema.sql) and loads the demo records from [seed.sql](src/database/seed.sql).
+For a database that already contains the MoneyWise tables, this is the only database setting the API needs. Continue to **Start the API** below.
 
-   ```sh
-   npm run db:setup
-   npm run dev
-   ```
+If you created an empty cloud database, initialize it first. The project's setup script reads five separate settings: `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, and `DB_NAME`. Add these to the same file using your **Layerbase** connection details, then run `npm run db:setup` from `backend/` with an account allowed to create the database and tables. This loads the eight tables and demo records.
 
-4. Open [the local tables endpoint](http://localhost:3000/tables). A JSON list containing `users`, `incomes`, and `expenses` confirms the API can read the initialized database. Leave the API running and follow the [frontend setup guide](../frontend/README.md#getting-started) in a second terminal.
+### Option 2 — Local MySQL with MySQL Workbench
+
+The project uses Layerbase by default. The API reads its connection string from `DATABASE_URL` in [database.js](src/config/database.js), so a local MySQL URL works with the existing code. If you want the API to connect using only the five `DB_*` settings below, update the connection pool in that file to read those settings individually.
+
+Start your local MySQL 8 server. If you use MySQL Workbench, use the hostname, port, username, and password you use to connect in Workbench. Set both `DATABASE_URL` for the running API and the five `DB_*` values for the setup script in `backend/.env`. Both must point to the same local database.
+
+```dotenv
+DATABASE_URL="mysql://your_username:your_password@127.0.0.1:3306/moneywise_tracker"
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_USER=your_username
+DB_PASSWORD="your_password"
+DB_NAME=moneywise_tracker
+```
+
+Replace the example credentials in both places. URL-encode special characters in the username or password inside `DATABASE_URL`, and use the original values in `DB_USER` and `DB_PASSWORD`. From `backend/`, run `npm run db:setup` to create the tables and load the demo records.
+
+### Start the API
+
+Run `npm run dev` from `backend/`. Open [the local tables endpoint](http://localhost:3000/tables) and check that the response includes `users`, `incomes`, and `expenses`. Leave the API running and follow the [frontend setup guide](../frontend/README.md#getting-started) in a second terminal.
 
 ## Try the app
 
