@@ -35,7 +35,6 @@ CREATE TABLE IF NOT EXISTS incomes (
     description TEXT,
     amount DECIMAL(10,2) NOT NULL,
     income_date DATE NOT NULL,
-    image_filename VARCHAR(255),
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         ON UPDATE CURRENT_TIMESTAMP,

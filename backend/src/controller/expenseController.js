@@ -1,42 +1,6 @@
+
 import pool from '../config/database.js';
-import {
-    removeRecordImageFile,
-    saveRecordImageBuffer,
-} from '../middleware/uploadMiddleware.js';
 import { isValidDate } from '../utils/dates.js';
-
-const EXPENSE_SELECT_FIELDS = `
-    e.id,
-    e.user_id,
-    e.title,
-    e.description,
-    e.amount,
-    e.expense_date,
-    e.image_filename,
-    e.created_at,
-    e.updated_at,
-    c.id AS category_id,
-    c.name AS category_name,
-    c.category_type
-`;
-
-function parseCategoryIdInput(rawCategoryId) {
-    if (typeof rawCategoryId === 'string' && /^\d+$/.test(rawCategoryId.trim())) {
-        return Number(rawCategoryId.trim());
-    }
-    return rawCategoryId;
-}
-
-async function fetchOwnedExpenseWithCategory(userId, expenseId) {
-    const [rows] = await pool.execute(
-        `SELECT ${EXPENSE_SELECT_FIELDS}
-         FROM expenses AS e
-         INNER JOIN categories AS c ON c.id = e.category_id
-         WHERE e.user_id = ? AND e.id = ?`,
-        [userId, expenseId]
-    );
-    return rows[0] || null;
-}
 
 async function getExpense(req, res) {
     try {
@@ -46,15 +10,17 @@ async function getExpense(req, res) {
         const values = [userId];
 
         if (categoryId !== undefined && categoryId !== '') {
-            const parsedCategoryId = Number(categoryId);
+            const parsedCategoryId = Number(categoryId)
             if (!Number.isInteger(parsedCategoryId) || parsedCategoryId <= 0) {
                 return res.status(400).json({
                     error: 'categoryId must be a valid positive integer'
-                });
+                })
             }
-            conditions.push('e.category_id = ?');
+            conditions.push('e.category_id = ?')
             values.push(parsedCategoryId);
         }
+
+        // Validate YYYY-MM-DD dates
 
         if (startDate) {
             if (!isValidDate(startDate)) {
@@ -85,7 +51,18 @@ async function getExpense(req, res) {
         }
 
         const query = `
-            SELECT ${EXPENSE_SELECT_FIELDS}
+            SELECT
+                e.id,
+                e.user_id,
+                e.title,
+                e.description,
+                e.amount,
+                e.expense_date,
+                e.created_at,
+                e.updated_at,
+                c.id AS category_id,
+                c.name AS category_name,
+                c.category_type
             FROM expenses AS e
             INNER JOIN categories AS c
                 ON c.id = e.category_id
@@ -93,27 +70,27 @@ async function getExpense(req, res) {
             ORDER BY e.expense_date DESC, e.created_at DESC
         `;
 
+
         const [rows] = await pool.execute(query, values);
 
-        return res.status(200).json({
+        res.status(200).json({
             message: 'Expense fetched successfully',
             count: rows.length,
             data: rows
         });
     } catch (error) {
         console.error('Error fetching expense:', error);
-        return res.status(500).json({
+        res.status(500).json({
             error: 'Internal Server Error'
         });
     }
 }
 
+
 async function createExpense(req, res) {
-    let savedFilename = null;
     try {
         const userId = req.user.userId;
         let { categoryId, title, description, expenseDate, amount } = req.body || {};
-        categoryId = parseCategoryIdInput(categoryId);
 
         if (!Number.isInteger(categoryId) || categoryId < 1) {
             return res.status(400).json({ error: 'A valid categoryId is required' });
@@ -134,6 +111,7 @@ async function createExpense(req, res) {
 
         description = typeof description === 'string' ? description.trim() || null : null;
 
+        // DECIMAL(10,2) allows up to eight digits before the decimal point.
         const amountText = String(amount ?? '').trim();
         if (!/^(?:0|[1-9]\d{0,7})(?:\.\d{1,2})?$/.test(amountText) || Number(amountText) <= 0) {
             return res.status(400).json({
@@ -141,6 +119,7 @@ async function createExpense(req, res) {
             });
         }
 
+        // A user can select a global category or one of their own expense categories.
         const [categories] = await pool.execute(
             `SELECT id
              FROM categories
@@ -163,38 +142,45 @@ async function createExpense(req, res) {
             });
         }
 
-        if (req.recordImageFile) {
-            savedFilename = await saveRecordImageBuffer(
-                req.recordImageFile.buffer,
-                req.recordImageFile.extension
-            );
-        }
 
         const [result] = await pool.execute(
             `INSERT INTO expenses
-            (user_id, category_id, title, description, amount, expense_date, image_filename)
-            VALUES (?, ?, ?, ?, ?, ?, ?)`,
+            (user_id, category_id, title, description, amount, expense_date)
+            VALUES (?, ?, ?, ?, ?, ?)`,
             [
                 userId,
                 categoryId,
                 title,
                 description,
                 amountText,
-                expenseDate,
-                savedFilename
+                expenseDate
             ]
         );
 
-        const created = await fetchOwnedExpenseWithCategory(userId, result.insertId);
+        const [expenses] = await pool.execute(
+            `SELECT
+                 e.id,
+                 e.user_id,
+                 e.title,
+                 e.description,
+                 e.amount,
+                 e.expense_date,
+                 e.created_at,
+                 e.updated_at,
+                 c.id AS category_id,
+                 c.name AS category_name,
+                 c.category_type
+             FROM expenses AS e
+             INNER JOIN categories AS c ON c.id = e.category_id
+             WHERE e.id = ?`,
+            [result.insertId]
+        );
 
         return res.status(201).json({
             message: 'Expense created successfully',
-            data: created
+            data: expenses[0]
         });
     } catch (error) {
-        if (savedFilename) {
-            await removeRecordImageFile(savedFilename);
-        }
         console.error('Error creating expense:', error);
         return res.status(500).json({ error: 'Internal Server Error' });
     }
@@ -205,32 +191,49 @@ async function getExpenseById(req, res) {
         const userId = req.user.userId;
         const expenseId = req.params.id;
 
-        const expense = await fetchOwnedExpenseWithCategory(userId, expenseId);
+        const query = `SELECT
+                           e.id,
+                           e.user_id,
+                           e.title,
+                           e.description,
+                           e.amount,
+                           e.expense_date,
+                           e.created_at,
+                           e.updated_at,
+                           c.id AS category_id,
+                           c.name AS category_name,
+                           c.category_type
+                       FROM expenses AS e
+                       INNER JOIN categories AS c ON c.id = e.category_id
+                       WHERE e.user_id = ? AND e.id = ?`;
 
-        if (!expense) {
+        const [rows] = await pool.execute(query, [userId, expenseId]);
+
+        if (rows.length === 0) {
             return res.status(404).json({ error: 'Expense not found' });
         }
 
-        return res.status(200).json({
+        res.status(200).json({
             message: 'Expense fetched successfully',
-            data: expense
+            data: rows[0]
         });
     } catch (error) {
         console.error('Error fetching expense by ID:', error);
-        return res.status(500).json({
+        res.status(500).json({
             error: 'Internal Server Error'
         });
     }
 }
 
+
 async function updateExpense(req, res) {
-    let savedFilename = null;
     try {
         const userId = req.user.userId;
         const expenseId = req.params.id;
 
+        // check if the expense exists and belongs to the user
         const [rows] = await pool.execute(
-            'SELECT id, image_filename FROM expenses WHERE user_id = ? AND id = ?',
+            'SELECT id FROM expenses WHERE user_id = ? AND id = ?',
             [userId, expenseId]
         );
 
@@ -240,18 +243,13 @@ async function updateExpense(req, res) {
             });
         }
 
-        const previousImageFilename = rows[0].image_filename || null;
-
-        let {
+        const {
             categoryId,
             expenseDate,
             title,
             description,
-            amount,
-            removeImage
+            amount
         } = req.body || {};
-
-        const shouldRemoveImage = removeImage === true || removeImage === 'true';
 
         const updates = [];
         const values = [];
@@ -264,8 +262,8 @@ async function updateExpense(req, res) {
             values.push(expenseDate);
         }
 
+        // validate if provided and whether the category belong to the user or is a global category
         if (categoryId !== undefined) {
-            categoryId = parseCategoryIdInput(categoryId);
             if (!Number.isInteger(categoryId) || categoryId < 1) {
                 return res.status(400).json({
                     error: 'A valid categoryId is required'
@@ -291,6 +289,7 @@ async function updateExpense(req, res) {
             values.push(categoryId);
         }
 
+        // Validate title only if provided
         if (title !== undefined) {
             if (typeof title !== 'string' || !title.trim()) {
                 return res.status(400).json({
@@ -310,6 +309,7 @@ async function updateExpense(req, res) {
             values.push(cleanTitle);
         }
 
+        //  Validate description only if provided
         if (description !== undefined) {
             if (description !== null && typeof description !== 'string') {
                 return res.status(400).json({
@@ -326,6 +326,7 @@ async function updateExpense(req, res) {
             values.push(cleanDescription);
         }
 
+        // Validate amount only if provided
         if (amount !== undefined) {
             const amountText = String(amount ?? '').trim();
 
@@ -342,23 +343,14 @@ async function updateExpense(req, res) {
             values.push(amountText);
         }
 
-        if (req.recordImageFile) {
-            savedFilename = await saveRecordImageBuffer(
-                req.recordImageFile.buffer,
-                req.recordImageFile.extension
-            );
-            updates.push('image_filename = ?');
-            values.push(savedFilename);
-        } else if (shouldRemoveImage) {
-            updates.push('image_filename = NULL');
-        }
-
+        // 7. Reject empty updates
         if (updates.length === 0) {
             return res.status(400).json({
                 error: 'No fields provided for update'
             });
         }
 
+        // 8. Execute dynamic UPDATE query
         const updateQuery = `
             UPDATE expenses
             SET ${updates.join(', ')},
@@ -370,21 +362,34 @@ async function updateExpense(req, res) {
 
         await pool.execute(updateQuery, values);
 
-        if ((savedFilename || shouldRemoveImage) && previousImageFilename && previousImageFilename !== savedFilename) {
-            await removeRecordImageFile(previousImageFilename);
-        }
-
-        const updated = await fetchOwnedExpenseWithCategory(userId, expenseId);
+        // 9. Retrieve updated expense
+        const [updatedRows] = await pool.execute(
+            `SELECT
+                e.id,
+                e.user_id,
+                e.title,
+                e.description,
+                e.amount,
+                e.expense_date,
+                e.image_filename,
+                e.created_at,
+                e.updated_at,
+                c.id AS category_id,
+                c.name AS category_name,
+                c.category_type
+             FROM expenses AS e
+             INNER JOIN categories AS c
+                ON c.id = e.category_id
+             WHERE e.user_id = ? AND e.id = ?`,
+            [userId, expenseId]
+        );
 
         return res.status(200).json({
             message: 'Expense updated successfully',
-            data: updated
+            data: updatedRows[0]
         });
 
     } catch (error) {
-        if (savedFilename) {
-            await removeRecordImageFile(savedFilename);
-        }
         console.error('Error updating expense:', error);
 
         return res.status(500).json({
@@ -393,112 +398,19 @@ async function updateExpense(req, res) {
     }
 }
 
-async function uploadExpenseImage(req, res) {
-    let savedFilename = null;
-    try {
-        const userId = req.user.userId;
-        const expenseId = req.params.id;
-
-        const [rows] = await pool.execute(
-            'SELECT id, image_filename FROM expenses WHERE user_id = ? AND id = ?',
-            [userId, expenseId]
-        );
-
-        if (rows.length === 0) {
-            return res.status(404).json({ error: 'Expense not found' });
-        }
-
-        const previousImageFilename = rows[0].image_filename || null;
-
-        savedFilename = await saveRecordImageBuffer(
-            req.recordImageFile.buffer,
-            req.recordImageFile.extension
-        );
-
-        await pool.execute(
-            'UPDATE expenses SET image_filename = ?, updated_at = CURRENT_TIMESTAMP WHERE user_id = ? AND id = ?',
-            [savedFilename, userId, expenseId]
-        );
-
-        if (previousImageFilename && previousImageFilename !== savedFilename) {
-            await removeRecordImageFile(previousImageFilename);
-        }
-
-        const updated = await fetchOwnedExpenseWithCategory(userId, expenseId);
-
-        return res.status(200).json({
-            message: 'Expense image uploaded successfully',
-            data: updated
-        });
-    } catch (error) {
-        if (savedFilename) {
-            await removeRecordImageFile(savedFilename);
-        }
-        console.error('Error uploading expense image:', error);
-        return res.status(500).json({ error: 'Internal Server Error' });
-    }
-}
-
-async function deleteExpenseImage(req, res) {
-    try {
-        const userId = req.user.userId;
-        const expenseId = req.params.id;
-
-        const [rows] = await pool.execute(
-            'SELECT id, image_filename FROM expenses WHERE user_id = ? AND id = ?',
-            [userId, expenseId]
-        );
-
-        if (rows.length === 0) {
-            return res.status(404).json({ error: 'Expense not found' });
-        }
-
-        const previousImageFilename = rows[0].image_filename || null;
-
-        await pool.execute(
-            'UPDATE expenses SET image_filename = NULL, updated_at = CURRENT_TIMESTAMP WHERE user_id = ? AND id = ?',
-            [userId, expenseId]
-        );
-
-        if (previousImageFilename) {
-            await removeRecordImageFile(previousImageFilename);
-        }
-
-        const updated = await fetchOwnedExpenseWithCategory(userId, expenseId);
-
-        return res.status(200).json({
-            message: 'Expense image removed successfully',
-            data: updated
-        });
-    } catch (error) {
-        console.error('Error deleting expense image:', error);
-        return res.status(500).json({ error: 'Internal Server Error' });
-    }
-}
 
 async function deleteExpense(req, res) {
     try {
         const userId = req.user.userId;
         const expenseId = req.params.id;
 
-        const [rows] = await pool.execute(
-            'SELECT id, image_filename FROM expenses WHERE id = ? AND user_id = ?',
-            [expenseId, userId]
-        );
-
-        if (rows.length === 0) {
-            return res.status(404).json({ error: 'Expense not found' });
-        }
-
-        const previousImageFilename = rows[0].image_filename || null;
-
-        await pool.execute(
+        const [result] = await pool.execute(
             'DELETE FROM expenses WHERE id = ? AND user_id = ?',
             [expenseId, userId]
         );
 
-        if (previousImageFilename) {
-            await removeRecordImageFile(previousImageFilename);
+        if (!result.affectedRows) {
+            return res.status(404).json({ error: 'Expense not found' });
         }
 
         return res.status(200).json({
@@ -513,12 +425,7 @@ async function deleteExpense(req, res) {
     }
 }
 
-export {
-    getExpense,
-    createExpense,
-    getExpenseById,
-    updateExpense,
-    uploadExpenseImage,
-    deleteExpenseImage,
-    deleteExpense
-};
+
+
+
+export { getExpense, createExpense, getExpenseById, updateExpense, deleteExpense };
