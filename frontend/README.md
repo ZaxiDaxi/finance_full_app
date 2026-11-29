@@ -37,8 +37,7 @@ MoneyWise Tracker is a personal finance web application built with React and Vit
 │   └── index.css            # Tailwind import and global styles
 ├── index.html
 ├── package.json
-├── vite.config.js
-└── REPORT.md
+└── vite.config.js
 ```
 
 ## Prerequisites
@@ -105,10 +104,6 @@ Runs ESLint across the project.
 ## Data Persistence
 
 Income, expense, and category records are saved through the backend API. During development, Vite proxies `/api` to `http://127.0.0.1:3000`. Start the backend and its MySQL database before signing in. From the backend folder, `npm.cmd run dev:full` starts both apps.
-
-Savings goals are a local demo stored under `moneywise:savings:<userId>`. Older `financeData` records are left untouched and are not uploaded to the backend.
-
-Copy `.env.example` to `.env.local` only if you need different API settings. For a deployed static frontend, set `VITE_API_BASE_URL` to the backend's full API URL and configure `FRONTEND_ORIGIN` on the backend. The development proxy is not included in a production build.
 
 ## Notes
 
