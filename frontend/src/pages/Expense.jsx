@@ -1,9 +1,10 @@
 import { useState } from "react";
-
 import { useFinance } from "../context/useFinance.jsx";
-
 import SummaryCard from "../components/SummaryCard.jsx";
 import ActionButton from "../components/ActionButton.jsx";
+import MonthPicker from "../components/MonthPicker.jsx";
+import FeedbackBanner from "../components/FeedbackBanner.jsx";
+import ConfirmDeleteModal from "../components/ConfirmDeleteModal.jsx";
 
 const currencyFormatter = new Intl.NumberFormat("en-US", {
   style: "currency",
@@ -16,10 +17,9 @@ const dateFormatter = new Intl.DateTimeFormat("en-US", {
   year: "numeric",
 });
 
-const inputClass =
-  "w-full rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-emerald-500";
-
-const labelClass = "mb-2 block text-sm font-semibold text-slate-700";
+const inputClass = "mw-input";
+const labelClass =
+  "mb-2 block text-xs font-semibold uppercase tracking-wider text-[var(--mw-text-muted)]";
 
 function getTodayDate() {
   return new Date().toISOString().slice(0, 10);
@@ -32,7 +32,6 @@ function getEmptyForm(category = "") {
     amount: "",
     date: getTodayDate(),
     note: "",
-    status: "pending",
   };
 }
 
@@ -75,6 +74,8 @@ function Expense() {
   const firstCategory = expenseCategories[0] || "";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [feedback, setFeedback] = useState("");
+  const [pendingDelete, setPendingDelete] = useState(null);
 
   const [formData, setFormData] = useState(getEmptyForm(firstCategory));
   const [newCategory, setNewCategory] = useState("");
@@ -84,17 +85,14 @@ function Expense() {
   const [selectedMonth, setSelectedMonth] = useState("");
 
   const expenseList = [...expenses]
-    .map((expense, index) => {
-      return {
-        id: expense.id || `expense-${index + 1}`,
-        title: expense.title || expense.name || "Untitled Expense",
-        category: expense.category || "Other",
-        amount: Number(expense.amount) || 0,
-        date: expense.date || getTodayDate(),
-        note: expense.note || "",
-        status: expense.status || "pending",
-      };
-    })
+    .map((expense, index) => ({
+      id: expense.id || `expense-${index + 1}`,
+      title: expense.title || expense.name || "Untitled Expense",
+      category: expense.category || "Other",
+      amount: Number(expense.amount) || 0,
+      date: expense.date || getTodayDate(),
+      note: expense.note || "",
+    }))
     .sort((a, b) => new Date(b.date) - new Date(a.date));
 
   const categoryOptions = [
@@ -107,7 +105,6 @@ function Expense() {
   const filteredExpenseList = expenseList.filter((expense) => {
     const isSameCategory =
       selectedCategory === "" || expense.category === selectedCategory;
-
     const isSameMonth =
       selectedMonth === "" || (expense.date || "").startsWith(selectedMonth);
 
@@ -122,7 +119,6 @@ function Expense() {
     if (!highest || expense.amount > highest.amount) {
       return expense;
     }
-
     return highest;
   }, null);
 
@@ -137,6 +133,7 @@ function Expense() {
 
   function openAddForm() {
     setError("");
+    setFeedback("");
     setFormData(getEmptyForm(categoryOptions[0] || ""));
     setNewCategory("");
     setEditingId(null);
@@ -145,7 +142,6 @@ function Expense() {
 
   function handleInputChange(event) {
     const { name, value } = event.target;
-
     setFormData({
       ...formData,
       [name]: value,
@@ -154,10 +150,7 @@ function Expense() {
 
   async function handleAddCategory() {
     const category = newCategory.trim();
-
-    if (!category) {
-      return;
-    }
+    if (!category) return;
 
     setBusy(true);
     setError("");
@@ -165,48 +158,62 @@ function Expense() {
       const created = await addExpenseCategory(category);
       setFormData((current) => ({ ...current, category: created.name }));
       setNewCategory("");
-    } catch (failure) { setError(failure.message); }
-    finally { setBusy(false); }
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function handleSubmit(event) {
     event.preventDefault();
 
     const typedCategory = newCategory.trim();
-    const selectedCategory = typedCategory || formData.category;
+    const chosenCategory = typedCategory || formData.category;
 
-    if (!selectedCategory) {
+    if (!chosenCategory) {
+      setError("Please select or enter a category.");
       return;
     }
 
     const expenseData = {
       title: formData.title,
-      category: selectedCategory,
+      category: chosenCategory,
       amount: Number(formData.amount),
       date: formData.date,
       note: formData.note,
-      status: formData.status,
     };
+    const isUpdating = Boolean(editingId);
+    const savedTitle = expenseData.title.trim() || "Untitled Expense";
 
     setBusy(true);
     setError("");
+    setFeedback("");
     try {
-      if (editingId) await updateExpense(editingId, expenseData);
+      if (isUpdating) await updateExpense(editingId, expenseData);
       else await addExpense(expenseData);
       resetForm();
-    } catch (failure) { setError(failure.message); }
-    finally { setBusy(false); }
+      setFeedback(
+        isUpdating
+          ? `Expense "${savedTitle}" (${formatMoney(expenseData.amount)}) updated successfully.`
+          : `Expense "${savedTitle}" (${formatMoney(expenseData.amount)}) created successfully.`,
+      );
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setBusy(false);
+    }
   }
 
   function handleEdit(expense) {
     setError("");
+    setFeedback("");
     setFormData({
       title: expense.title,
       category: expense.category,
       amount: String(expense.amount),
       date: expense.date,
       note: expense.note,
-      status: expense.status,
     });
 
     setEditingId(expense.id);
@@ -214,192 +221,206 @@ function Expense() {
     setShowForm(true);
   }
 
-  async function handleDelete(id) {
+  function requestDelete(expense) {
+    if (busy) return;
+    setError("");
+    setFeedback("");
+    setPendingDelete(expense);
+  }
+
+  async function handleConfirmDelete() {
+    if (!pendingDelete || busy) return;
+    const target = pendingDelete;
     setBusy(true);
     setError("");
+    setFeedback("");
     try {
-      await deleteExpense(id);
-      if (editingId === id) resetForm();
-    } catch (failure) { setError(failure.message); }
-    finally { setBusy(false); }
+      await deleteExpense(target.id);
+      if (editingId === target.id) resetForm();
+      setPendingDelete(null);
+      setFeedback(
+        `Expense "${target.title}" (${formatMoney(target.amount)}) deleted.`,
+      );
+    } catch (failure) {
+      setPendingDelete(null);
+      setError(failure.message);
+    } finally {
+      setBusy(false);
+    }
   }
 
   if (showForm) {
     return (
-      <main className="min-h-screen bg-slate-50 px-4 pb-8 pt-24 md:ml-64 md:px-8">
+      <main className="min-h-screen bg-[var(--mw-bg)] px-4 pb-10 pt-24 sm:px-7 md:ml-20 xl:px-10">
         <section className="mx-auto max-w-4xl">
-          <article className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+          <article className="mw-card p-6 sm:p-8">
             <div className="mb-6 flex items-start justify-between gap-4">
               <div>
-                <h3 className="text-2xl font-semibold text-slate-950">
+                <h2 className="text-2xl font-bold text-[var(--mw-text)]">
                   {editingId ? "Edit Expense" : "Add Expense"}
-                </h3>
-
-                <p className="mt-1 text-sm text-slate-500">
+                </h2>
+                <p className="mt-1 text-sm text-[var(--mw-text-muted)]">
                   Save your expenses and keep them available across devices.
                 </p>
               </div>
 
               {editingId && (
-                <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-700">
+                <span className="rounded-full border border-[#858df4]/30 bg-[#858df4]/15 px-3 py-1 text-xs font-semibold text-[var(--mw-blue-text)]">
                   Editing
                 </span>
               )}
             </div>
 
             <form className="space-y-4" onSubmit={handleSubmit}>
-              {error && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-rose-700">{error}</p>}
+              {error && (
+                <p
+                  role="alert"
+                  className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-500"
+                >
+                  {error}
+                </p>
+              )}
               <fieldset disabled={busy} className="space-y-4 disabled:opacity-60">
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                <div>
-                  <label htmlFor="expense-title" className={labelClass}>
-                    Expense Title / Name
-                  </label>
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                  <div>
+                    <label htmlFor="expense-title" className={labelClass}>
+                      Expense Title / Name
+                    </label>
+                    <input
+                      id="expense-title"
+                      name="title"
+                      type="text"
+                      value={formData.title}
+                      onChange={handleInputChange}
+                      placeholder="Monthly Rent"
+                      maxLength={150}
+                      required
+                      className={inputClass}
+                    />
+                  </div>
 
-                  <input
-                    id="expense-title"
-                    name="title"
-                    type="text"
-                    value={formData.title}
+                  <div>
+                    <label htmlFor="expense-category" className={labelClass}>
+                      Category
+                    </label>
+                    <select
+                      id="expense-category"
+                      name="category"
+                      value={formData.category}
+                      onChange={handleInputChange}
+                      required={!newCategory.trim()}
+                      className={inputClass}
+                    >
+                      <option value="">Select a category</option>
+                      {categoryOptions.map((category) => (
+                        <option key={category} value={category}>
+                          {category}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_auto]">
+                  <div>
+                    <label htmlFor="expense-new-category" className={labelClass}>
+                      Add New Category
+                    </label>
+                    <input
+                      id="expense-new-category"
+                      type="text"
+                      value={newCategory}
+                      onChange={(event) => setNewCategory(event.target.value)}
+                      placeholder="Office Supplies"
+                      maxLength={100}
+                      className={inputClass}
+                    />
+                  </div>
+
+                  <div className="flex items-end">
+                    <button
+                      type="button"
+                      onClick={handleAddCategory}
+                      className="w-full rounded-xl border border-[var(--mw-border-strong)] bg-[var(--mw-surface-inner)] px-4 py-3 text-xs font-semibold text-[var(--mw-text-secondary)] transition hover:bg-[var(--mw-hover)] lg:w-auto"
+                    >
+                      Save Category
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="expense-amount" className={labelClass}>
+                      Amount
+                    </label>
+                    <input
+                      id="expense-amount"
+                      name="amount"
+                      type="number"
+                      min="0.01"
+                      step="0.01"
+                      value={formData.amount}
+                      onChange={handleInputChange}
+                      placeholder="300"
+                      required
+                      className={inputClass}
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="expense-date" className={labelClass}>
+                      Date
+                    </label>
+                    <input
+                      id="expense-date"
+                      name="date"
+                      type="date"
+                      value={formData.date}
+                      onChange={handleInputChange}
+                      required
+                      className={inputClass}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="expense-note" className={labelClass}>
+                    Note / Description
+                  </label>
+                  <textarea
+                    id="expense-note"
+                    name="note"
+                    rows="4"
+                    value={formData.note}
                     onChange={handleInputChange}
-                    placeholder="Monthly Rent"
-                    maxLength={150}
-                    required
+                    placeholder="Monthly business expense"
                     className={inputClass}
                   />
                 </div>
 
-                <div>
-                  <label htmlFor="expense-category" className={labelClass}>
-                    Category
-                  </label>
-
-                  <select
-                    id="expense-category"
-                    name="category"
-                    value={formData.category}
-                    onChange={handleInputChange}
-                    required={!newCategory.trim()}
-                    className={inputClass}
+                <div className="flex flex-col gap-3 pt-2 sm:flex-row">
+                  <button
+                    type="submit"
+                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#ec7195] to-[#858df4] px-5 py-3 text-sm font-bold text-white shadow-lg shadow-[#ec7195]/20 transition hover:opacity-95"
                   >
-                    <option value="">Select a category</option>
+                    <span className="material-symbols-outlined text-lg">
+                      {editingId ? "save" : "add"}
+                    </span>
+                    {busy
+                      ? "Saving…"
+                      : editingId
+                        ? "Update Expense"
+                        : "Save Expense"}
+                  </button>
 
-                    {categoryOptions.map((category) => (
-                      <option key={category} value={category}>
-                        {category}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_auto]">
-                <div>
-                  <label htmlFor="expense-new-category" className={labelClass}>
-                    Add New Category
-                  </label>
-
-                  <input
-                    id="expense-new-category"
-                    type="text"
-                    value={newCategory}
-                    onChange={(event) => setNewCategory(event.target.value)}
-                    placeholder="Office Supplies"
-                    maxLength={100}
-                    className={inputClass}
-                  />
-                </div>
-
-                <div className="flex items-end">
                   <button
                     type="button"
-                    onClick={handleAddCategory}
-                    className="w-full rounded-lg border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 lg:w-auto"
+                    onClick={resetForm}
+                    className="rounded-xl border border-[var(--mw-border-strong)] bg-[var(--mw-surface-inner)] px-5 py-3 text-sm font-semibold text-[var(--mw-text-secondary)] transition hover:bg-[var(--mw-hover)] hover:text-[var(--mw-text)]"
                   >
-                    Save Category
+                    {editingId ? "Cancel Edit" : "Back"}
                   </button>
                 </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <label htmlFor="expense-amount" className={labelClass}>
-                    Amount
-                  </label>
-
-                  <input
-                    id="expense-amount"
-                    name="amount"
-                    type="number"
-                    min="0.01"
-                    step="0.01"
-                    value={formData.amount}
-                    onChange={handleInputChange}
-                    placeholder="300"
-                    required
-                    className={inputClass}
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="expense-date" className={labelClass}>
-                    Date
-                  </label>
-
-                  <input
-                    id="expense-date"
-                    name="date"
-                    type="date"
-                    value={formData.date}
-                    onChange={handleInputChange}
-                    required
-                    className={inputClass}
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label htmlFor="expense-status" className={labelClass}>Status</label>
-                <select id="expense-status" name="status" value={formData.status} onChange={handleInputChange} className={inputClass}>
-                  <option value="pending">Pending</option><option value="cleared">Cleared</option>
-                </select>
-              </div>
-              <div>
-                <label htmlFor="expense-note" className={labelClass}>
-                  Note / Description
-                </label>
-
-                <textarea
-                  id="expense-note"
-                  name="note"
-                  rows="4"
-                  value={formData.note}
-                  onChange={handleInputChange}
-                  placeholder="Monthly business expense"
-                  className={inputClass}
-                />
-              </div>
-
-              <div className="flex flex-col gap-3 pt-2 sm:flex-row">
-                <button
-                  type="submit"
-                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-800"
-                >
-                  <span className="material-symbols-outlined text-lg">
-                    {editingId ? "save" : "add"}
-                  </span>
-
-                  {busy ? "Saving…" : editingId ? "Update Expense" : "Save Expense"}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={resetForm}
-                  className="rounded-lg border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
-                >
-                  {editingId ? "Cancel Edit" : "Back"}
-                </button>
-              </div>
               </fieldset>
             </form>
           </article>
@@ -409,219 +430,250 @@ function Expense() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-50 px-4 pb-8 pt-24 md:ml-64 md:px-8">
-      <section className="mb-8 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <h2 className="text-3xl font-bold text-slate-950">Expenses</h2>
-
-          <p className="mt-2 text-base text-slate-600">
-            Track and manage your outgoing funds.
-          </p>
-        </div>
-
-        <ActionButton onClick={openAddForm} text="Add Expense" />
-      </section>
-
-      <section className="mb-8 grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-4">
-        <SummaryCard
-          title="Total Expense"
-          value={formatMoney(totalExpense)}
-          detail="Combined amount from all saved expense records."
-          icon="payments"
-          tone="slate"
-        />
-
-        <SummaryCard
-          title="Expense Records"
-          value={String(expenseList.length)}
-          detail="Number of expense records currently stored."
-          icon="receipt_long"
-          tone="sky"
-        />
-
-        <SummaryCard
-          title="Highest Expense"
-          value={
-            highestExpense ? formatMoney(highestExpense.amount) : formatMoney(0)
-          }
-          detail={
-            highestExpense
-              ? `${highestExpense.title} is your largest expense record.`
-              : "No expense records available yet."
-          }
-          icon="trending_down"
-          tone="indigo"
-        />
-
-        <SummaryCard
-          title="Recent Expense"
-          value={
-            recentExpense ? formatMoney(recentExpense.amount) : formatMoney(0)
-          }
-          detail={
-            recentExpense
-              ? `${recentExpense.title} on ${formatDate(recentExpense.date)}`
-              : "No recent expense to display."
-          }
-          icon="schedule"
-          tone="emerald"
-        />
-      </section>
-
-      <section>
-        {error && <p role="alert" className="mb-4 rounded-lg bg-rose-50 p-3 text-rose-700">{error}</p>}
-        <article className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-          <div className="border-b border-slate-200 px-6 py-5">
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-              <div>
-                <h3 className="text-2xl font-semibold text-slate-950">
-                  Recent Expenses
-                </h3>
-
-                <p className="mt-1 text-sm text-slate-500">
-                  Add, edit, and delete expense records while keeping everything
-                  synced.
-                </p>
-              </div>
-
-              <div className="flex items-center gap-3 text-sm font-semibold text-slate-500">
-                <span className="rounded-full bg-slate-100 px-3 py-2">
-                  {filteredExpenseList.length} records
-                </span>
-              </div>
-            </div>
-
-            <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
-              <div>
-                <label htmlFor="expense-category-filter" className={labelClass}>
-                  Filter by Category
-                </label>
-
-                <select
-                  id="expense-category-filter"
-                  value={selectedCategory}
-                  onChange={(event) => setSelectedCategory(event.target.value)}
-                  className={inputClass}
-                >
-                  <option value="">All categories</option>
-
-                  {categoryOptions.map((category) => (
-                    <option key={category} value={category}>
-                      {category}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label htmlFor="expense-month-filter" className={labelClass}>
-                  Filter by Month
-                </label>
-
-                <input
-                  id="expense-month-filter"
-                  type="month"
-                  value={selectedMonth}
-                  onChange={(event) => setSelectedMonth(event.target.value)}
-                  className={inputClass}
-                />
-              </div>
-
-              <div className="flex items-end">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedCategory("");
-                    setSelectedMonth("");
-                  }}
-                  disabled={selectedCategory === "" && selectedMonth === ""}
-                  className="w-full rounded-lg border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 md:w-auto"
-                >
-                  Clear Filter
-                </button>
-              </div>
-            </div>
+    <main className="min-h-screen bg-[var(--mw-bg)] px-4 pb-10 pt-24 sm:px-7 md:ml-20 xl:px-10">
+      <div className="mx-auto max-w-[1380px]">
+        <section className="mb-7 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <h2 className="text-2xl font-bold text-[var(--mw-text)]">
+              Expenses
+            </h2>
+            <p className="mt-1 text-sm text-[var(--mw-text-muted)]">
+              Track and manage your outgoing funds.
+            </p>
           </div>
 
-          {filteredExpenseList.length === 0 ? (
-            <div className="px-6 py-12 text-center text-sm text-slate-500">
-              {selectedCategory || selectedMonth
-                ? "No expense records match the selected filters."
-                : "No expense records yet. Click Add Expense to create your first one."}
+          <ActionButton onClick={openAddForm} text="Add Expense" />
+        </section>
+
+        <FeedbackBanner
+          message={feedback}
+          onDismiss={() => setFeedback("")}
+        />
+
+        <section className="mb-7 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-4">
+          <SummaryCard
+            title="Total Expense"
+            value={formatMoney(totalExpense)}
+            detail="Combined amount from all saved expense records."
+            icon="payments"
+            tone="sky"
+          />
+
+          <SummaryCard
+            title="Expense Records"
+            value={String(expenseList.length)}
+            detail="Number of expense records currently stored."
+            icon="receipt_long"
+            tone="emerald"
+          />
+
+          <SummaryCard
+            title="Highest Expense"
+            value={
+              highestExpense ? formatMoney(highestExpense.amount) : formatMoney(0)
+            }
+            detail={
+              highestExpense
+                ? `${highestExpense.title} is your largest expense record.`
+                : "No expense records available yet."
+            }
+            icon="trending_down"
+            tone="indigo"
+          />
+
+          <SummaryCard
+            title="Recent Expense"
+            value={
+              recentExpense ? formatMoney(recentExpense.amount) : formatMoney(0)
+            }
+            detail={
+              recentExpense
+                ? `${recentExpense.title} on ${formatDate(recentExpense.date)}`
+                : "No recent expense to display."
+            }
+            icon="schedule"
+            tone="slate"
+          />
+        </section>
+
+        <section>
+          {error && (
+            <p
+              role="alert"
+              className="mb-4 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-500"
+            >
+              {error}
+            </p>
+          )}
+          <article className="mw-card overflow-hidden">
+            <div className="border-b border-[var(--mw-border)] px-6 py-5">
+              <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                <div>
+                  <h3 className="text-xl font-bold text-[var(--mw-text)]">
+                    Recent Expenses
+                  </h3>
+                  <p className="mt-1 text-xs text-[var(--mw-text-muted)]">
+                    Add, edit, and delete expense records while keeping everything
+                    synced.
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-3 text-xs font-semibold text-[var(--mw-text-secondary)]">
+                  <span className="rounded-full border border-[var(--mw-border)] bg-[var(--mw-surface-inner)] px-3.5 py-1.5">
+                    {filteredExpenseList.length} records
+                  </span>
+                </div>
+              </div>
+
+              <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+                <div>
+                  <label htmlFor="expense-category-filter" className={labelClass}>
+                    Filter by Category
+                  </label>
+                  <select
+                    id="expense-category-filter"
+                    value={selectedCategory}
+                    onChange={(event) => setSelectedCategory(event.target.value)}
+                    className={inputClass}
+                  >
+                    <option value="">All categories</option>
+                    {categoryOptions.map((category) => (
+                      <option key={category} value={category}>
+                        {category}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="expense-month-filter" className={labelClass}>
+                    Filter by Month
+                  </label>
+                  <MonthPicker
+                    id="expense-month-filter"
+                    value={selectedMonth}
+                    onChange={setSelectedMonth}
+                    placeholder="All months (MM/YYYY)"
+                  />
+                </div>
+
+                <div className="flex items-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedCategory("");
+                      setSelectedMonth("");
+                    }}
+                    disabled={selectedCategory === "" && selectedMonth === ""}
+                    className="w-full rounded-xl border border-[var(--mw-border-strong)] bg-[var(--mw-surface-inner)] px-4 py-3 text-xs font-semibold text-[var(--mw-text-secondary)] transition hover:bg-[var(--mw-hover)] disabled:cursor-not-allowed disabled:opacity-40 md:w-auto"
+                  >
+                    Clear Filter
+                  </button>
+                </div>
+              </div>
             </div>
-          ) : (
-            <div className="space-y-4 p-6">
-              {filteredExpenseList.map((expense) => (
-                <article
-                  key={expense.id}
-                  className="rounded-xl border border-slate-200 p-5 transition hover:border-slate-300 hover:bg-slate-50"
-                >
-                  <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-                    <div className="flex items-start gap-4">
-                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-rose-100 text-rose-600">
-                        <span className="material-symbols-outlined">
-                          {getExpenseIcon(expense.category)}
-                        </span>
-                      </div>
 
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h4 className="text-xl font-semibold text-slate-950">
-                            {expense.title}
-                          </h4>
-
-                          <span className="inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
-                            {expense.category}
+            {filteredExpenseList.length === 0 ? (
+              <div className="px-6 py-12 text-center text-sm text-[var(--mw-text-muted)]">
+                {selectedCategory || selectedMonth
+                  ? "No expense records match the selected filters."
+                  : "No expense records yet. Click Add Expense to create your first one."}
+              </div>
+            ) : (
+              <div className="space-y-4 p-5 sm:p-6">
+                {filteredExpenseList.map((expense) => (
+                  <article
+                    key={expense.id}
+                    className="mw-card-subtle p-5 transition hover:border-[var(--mw-border-strong)]"
+                  >
+                    <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+                      <div className="flex items-start gap-4">
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[#858df4]/25 bg-[#858df4]/15 text-[var(--mw-blue-text)]">
+                          <span className="material-symbols-outlined">
+                            {getExpenseIcon(expense.category)}
                           </span>
                         </div>
 
-                        <p className="mt-2 text-sm text-slate-500">
-                          {expense.note || "No note added"}
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2.5">
+                            <h4 className="text-lg font-bold text-[var(--mw-text)]">
+                              {expense.title}
+                            </h4>
+                            <span className="inline-flex rounded-full bg-[var(--mw-surface)] px-3 py-1 text-xs font-semibold text-[var(--mw-text-secondary)] border border-[var(--mw-border)]">
+                              {expense.category}
+                            </span>
+                          </div>
+
+                          <p className="mt-1.5 text-sm text-[var(--mw-text-muted)]">
+                            {expense.note || "No note added"}
+                          </p>
+
+                          <div className="mt-2.5 flex items-center gap-2 text-xs text-[var(--mw-text-subtle)]">
+                            <span className="material-symbols-outlined text-base">
+                              calendar_month
+                            </span>
+                            <span>{formatDate(expense.date)}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-col items-start gap-3 xl:items-end">
+                        <p className="text-2xl font-extrabold text-[var(--mw-pink-text)]">
+                          {formatExpenseAmount(expense.amount)}
                         </p>
 
-                        <div className="mt-3 flex items-center gap-2 text-sm text-slate-500">
-                          <span className="material-symbols-outlined text-base">
-                            calendar_month
-                          </span>
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleEdit(expense)}
+                            disabled={busy}
+                            className="rounded-xl border border-[var(--mw-border-strong)] bg-[var(--mw-surface)] px-3.5 py-2 text-xs font-semibold text-[var(--mw-text-secondary)] transition hover:bg-[var(--mw-hover)]"
+                          >
+                            Edit
+                          </button>
 
-                          <span>{formatDate(expense.date)}</span>
-                          <span className="capitalize">{expense.status}</span>
+                          <button
+                            type="button"
+                            onClick={() => requestDelete(expense)}
+                            disabled={busy}
+                            className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2 text-xs font-semibold text-[var(--mw-pink-text)] transition hover:bg-rose-500/20"
+                          >
+                            Delete
+                          </button>
                         </div>
                       </div>
                     </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </article>
+        </section>
+      </div>
 
-                    <div className="flex flex-col items-start gap-3 xl:items-end">
-                      <p className="text-3xl font-bold text-rose-600">
-                        {formatExpenseAmount(expense.amount)}
-                      </p>
-
-                      <div className="flex flex-wrap gap-2">
-                        <button
-                          type="button"
-                          onClick={() => handleEdit(expense)}
-                          disabled={busy}
-                          className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
-                        >
-                          Edit
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(expense.id)}
-                          disabled={busy}
-                          className="rounded-lg border border-rose-200 px-3 py-2 text-sm font-semibold text-rose-600 transition hover:bg-rose-50"
-                        >
-                          Delete
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
-        </article>
-      </section>
+      <ConfirmDeleteModal
+        open={Boolean(pendingDelete)}
+        title="Delete Expense?"
+        description={
+          pendingDelete
+            ? `Are you sure you want to delete "${pendingDelete.title}"? This action cannot be undone.`
+            : ""
+        }
+        itemTitle={pendingDelete?.title}
+        itemCategory={pendingDelete?.category}
+        itemDate={pendingDelete ? formatDate(pendingDelete.date) : ""}
+        itemAmount={
+          pendingDelete ? formatExpenseAmount(pendingDelete.amount) : ""
+        }
+        amountTone="rose"
+        confirmLabel="Delete Expense"
+        pendingLabel="Deleting…"
+        busy={busy}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => {
+          if (!busy) setPendingDelete(null);
+        }}
+      />
     </main>
   );
 }

@@ -61,11 +61,11 @@ async function createCategory(type, label, req, res) {
       });
     }
 
-    // Prevent duplicate category names for the same user.
+    // Prevent duplicate category names for the same user or global seed categories.
     const [existingCategories] = await pool.execute(
       `SELECT id
        FROM categories
-       WHERE user_id = ?
+       WHERE (user_id IS NULL OR user_id = ?)
          AND category_type = ?
          AND LOWER(name) = LOWER(?)
        LIMIT 1`,

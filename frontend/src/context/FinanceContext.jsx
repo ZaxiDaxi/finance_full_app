@@ -1,4 +1,4 @@
-import { createContext, useCallback, useEffect, useState } from "react";
+import { createContext, useCallback, useEffect, useRef, useState } from "react";
 import { apiRequest } from "../lib/api.js";
 
 const FinanceContext = createContext(null);
@@ -12,60 +12,74 @@ function normalizeRecord(row, type) {
     amount: Number(row.amount),
     date: row[`${type}_date`].slice(0, 10),
     note: row.description || "",
+  };
+}
+
+function normalizeGoal(row) {
+  return {
+    id: String(row.id),
+    name: row.title,
+    description: row.description || "",
+    targetDate: row.target_date || "",
+    targetAmount: Number(row.target_amount),
+    savedAmount: Number(row.current_savings),
     status: row.status,
   };
 }
 
-function readSavings(key) {
-  try {
-    const goals = JSON.parse(localStorage.getItem(key) || "[]");
-    return Array.isArray(goals) ? goals : [];
-  } catch {
-    return [];
-  }
-}
-
-export function FinanceProvider({ children, userId }) {
+export function FinanceProvider({ children }) {
   const [incomes, setIncomes] = useState([]);
   const [expenses, setExpenses] = useState([]);
   const [categories, setCategories] = useState({ income: [], expense: [] });
   const [loading, setLoading] = useState(true);
+  const [syncing, setSyncing] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [reloadVersion, setReloadVersion] = useState(0);
-  const savingsKey = `moneywise:savings:${userId}`;
-  const [savingsGoals, setSavingsGoals] = useState(() => readSavings(savingsKey));
+  const [savingsGoals, setSavingsGoals] = useState([]);
+  const [balance, setBalance] = useState(null);
+  const hasLoaded = useRef(false);
 
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
     async function load() {
-      setLoading(true);
+      if (!hasLoaded.current) {
+        setLoading(true);
+      }
+      setSyncing(true);
       setLoadError("");
       try {
         const options = { signal: controller.signal };
-        const [income, expense, incomeCategories, expenseCategories] = await Promise.all([
+        const [income, expense, incomeCategories, expenseCategories, goals, accountBalance] = await Promise.all([
           apiRequest("/income", options),
           apiRequest("/expense", options),
           apiRequest("/income/categories", options),
           apiRequest("/expense/categories", options),
+          apiRequest("/saving-goals", options),
+          apiRequest("/balance", options),
         ]);
         if (!active) return;
+        hasLoaded.current = true;
+        setSavingsGoals(goals.data.map(normalizeGoal));
+        setBalance(accountBalance.data);
         setIncomes(income.data.map((row) => normalizeRecord(row, "income")));
         setExpenses(expense.data.map((row) => normalizeRecord(row, "expense")));
         setCategories({ income: incomeCategories.data, expense: expenseCategories.data });
       } catch (error) {
-        if (active) setLoadError(error.message);
+        if (active && error.name !== "AbortError") {
+          hasLoaded.current = false;
+          setLoadError(error.message);
+        }
       } finally {
-        if (active) setLoading(false);
+        if (active) {
+          setLoading(false);
+          setSyncing(false);
+        }
       }
     }
     load();
     return () => { active = false; controller.abort(); };
   }, [reloadVersion]);
-
-  useEffect(() => {
-    localStorage.setItem(savingsKey, JSON.stringify(savingsGoals));
-  }, [savingsKey, savingsGoals]);
 
   const reload = useCallback(() => setReloadVersion((current) => current + 1), []);
 
@@ -92,7 +106,6 @@ export function FinanceProvider({ children, userId }) {
         description: data.note.trim(),
         amount: data.amount,
         [`${type}Date`]: data.date,
-        status: data.status || "pending",
       },
     });
     const record = normalizeRecord(result.data, type);
@@ -100,6 +113,7 @@ export function FinanceProvider({ children, userId }) {
     setter((current) => id
       ? current.map((item) => item.id === id ? record : item)
       : [...current, record]);
+    reload();
     return record;
   }
 
@@ -107,54 +121,51 @@ export function FinanceProvider({ children, userId }) {
     await apiRequest(`/${type}/${id}`, { method: "DELETE" });
     const setter = type === "income" ? setIncomes : setExpenses;
     setter((current) => current.filter((item) => item.id !== id));
+    reload();
   }
 
-  // Savings APIs do not exist yet. Keep the existing demo separate for each account.
-  const totalSaving = savingsGoals.reduce((sum, goal) => sum + Number(goal.savedAmount || 0), 0);
-  const currentBalance = incomes.reduce((sum, item) => sum + item.amount, 0)
-    - expenses.reduce((sum, item) => sum + item.amount, 0) - totalSaving;
+  async function saveSavingsGoal(body, id) {
+    const result = await apiRequest(id ? `/saving-goals/${id}` : "/saving-goals", {
+      method: id ? "PATCH" : "POST", body,
+    });
+    if (body.allocation_amount === undefined) {
+      reload();
+      return;
+    }
 
-  function addSavingsGoal(goal) {
-    setSavingsGoals((current) => [...current, {
-      id: crypto.randomUUID(),
-      name: goal.name.trim() || "Untitled Goal",
-      emoji: goal.emoji.trim() || "🎯",
-      targetAmount: Number(goal.targetAmount) || 0,
-      savedAmount: 0,
-      targetDate: goal.targetDate,
-    }]);
+    const updated = normalizeGoal(result.data);
+    setSavingsGoals(current => current.map(goal => goal.id === updated.id ? updated : goal));
+    try {
+      const accountBalance = await apiRequest("/balance");
+      setBalance(accountBalance.data);
+    } catch (error) {
+      setLoadError(`Contribution saved. Could not refresh the balance: ${error.message}`);
+    }
   }
 
-  function feedSavingsGoal(id, value) {
-    const amount = Number(value);
-    const goal = savingsGoals.find((item) => item.id === id);
-    if (!goal || !Number.isFinite(amount) || amount <= 0 || amount > currentBalance
-      || amount > goal.targetAmount - goal.savedAmount) return false;
-    setSavingsGoals((current) => current.map((item) => item.id === id
-      ? { ...item, savedAmount: item.savedAmount + amount } : item));
-    return true;
-  }
-
-  function clearCompletedSavingsGoal(id) {
-    const goal = savingsGoals.find((item) => item.id === id);
-    if (!goal || goal.targetAmount <= 0 || goal.savedAmount < goal.targetAmount) return false;
-    setSavingsGoals((current) => current.filter((item) => item.id !== id));
-    return true;
+  async function deleteSavingsGoal(id, confirmed = false) {
+    await apiRequest(`/saving-goals/${id}`, {
+      method: "DELETE",
+      body: confirmed ? { transfer_to_balance: true } : undefined,
+    });
+    reload();
   }
 
   const value = {
-    incomes, expenses, savingsGoals, totalSaving, currentBalance,
+    incomes, expenses, savingsGoals, totalSaving: Number(balance?.total_savings || 0),
+    currentBalance: Number(balance?.available_balance || 0),
     incomeCategories: categories.income.map((item) => item.name),
     expenseCategories: categories.expense.map((item) => item.name),
-    loading, loadError, reload,
+    loading, syncing, loadError, reload,
     addIncome: (data) => saveRecord("income", data),
     updateIncome: (id, data) => saveRecord("income", data, id),
     deleteIncome: (id) => deleteRecord("income", id),
     addExpense: (data) => saveRecord("expense", data),
     updateExpense: (id, data) => saveRecord("expense", data, id),
     deleteExpense: (id) => deleteRecord("expense", id),
+    addIncomeCategory: (name) => createCategory("income", name),
     addExpenseCategory: (name) => createCategory("expense", name),
-    addSavingsGoal, feedSavingsGoal, clearCompletedSavingsGoal,
+    saveSavingsGoal, deleteSavingsGoal,
   };
 
   return <FinanceContext.Provider value={value}>{children}</FinanceContext.Provider>;

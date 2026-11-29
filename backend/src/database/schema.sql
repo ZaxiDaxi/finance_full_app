@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS users (
     username VARCHAR(50) NOT NULL UNIQUE,
     email VARCHAR(254) NOT NULL UNIQUE,
     password_hash VARCHAR(255) NOT NULL,
+    profile_image VARCHAR(255) DEFAULT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -34,7 +35,6 @@ CREATE TABLE IF NOT EXISTS incomes (
     description TEXT,
     amount DECIMAL(10,2) NOT NULL,
     income_date DATE NOT NULL,
-    status ENUM('pending', 'cleared') DEFAULT 'pending',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         ON UPDATE CURRENT_TIMESTAMP,
@@ -56,7 +56,6 @@ CREATE TABLE IF NOT EXISTS expenses (
     description TEXT,
     amount DECIMAL(10,2) NOT NULL,
     expense_date DATE NOT NULL,
-    status ENUM('pending', 'cleared') DEFAULT 'pending',
     image_filename VARCHAR(255),
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -101,5 +100,13 @@ CREATE TABLE IF NOT EXISTS refresh_tokens (
     token_hash BINARY(32) PRIMARY KEY,
     user_id INT NOT NULL,
     expires_at DATETIME NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS revoked_access_tokens (
+    token_hash BINARY(32) PRIMARY KEY,
+    user_id INT NOT NULL,
+    expires_at DATETIME NOT NULL,
+    INDEX idx_revoked_access_tokens_expires_at (expires_at),
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;

@@ -1,0 +1,1475 @@
+openapi: 3.1.0
+info:
+  title: MoneyWise Tracker API
+  version: 1.0.0
+servers:
+- url: http://localhost:3000
+security:
+- Bearer: []
+paths:
+  /api/auth/register:
+    post:
+      tags:
+      - Session
+      summary: Create an account
+      responses:
+        '201':
+          description: Create an account
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    $ref: '#/components/schemas/SessionUser'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '500':
+          $ref: '#/components/responses/Error500'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                username:
+                  type: string
+                  maxLength: 50
+                email:
+                  type: string
+                  format: email
+                  maxLength: 254
+                password:
+                  type: string
+                  format: password
+                  minLength: 8
+                  description: Maximum 72 bytes.
+              required:
+              - username
+              - email
+              - password
+  /api/auth/login:
+    post:
+      tags:
+      - Session
+      summary: Sign in and set the refresh cookie
+      responses:
+        '200':
+          description: Sign in and set the refresh cookie
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token:
+                    type: string
+                  tokenType:
+                    type: string
+                  expiresIn:
+                    type: integer
+                  user:
+                    $ref: '#/components/schemas/SessionUser'
+          headers:
+            Set-Cookie:
+              description: HttpOnly refresh_token scoped to /api/auth.
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '500':
+          $ref: '#/components/responses/Error500'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                password:
+                  type: string
+              required:
+              - email
+              - password
+  /api/auth/refresh:
+    post:
+      tags:
+      - Session
+      summary: Rotate the refresh cookie and issue an access token
+      responses:
+        '200':
+          description: Rotate the refresh cookie and issue an access token
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token:
+                    type: string
+                  tokenType:
+                    type: string
+                  expiresIn:
+                    type: integer
+          headers:
+            Set-Cookie:
+              description: HttpOnly refresh_token scoped to /api/auth.
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Error401'
+        '500':
+          $ref: '#/components/responses/Error500'
+      security:
+      - RefreshCookie: []
+  /api/auth/me:
+    get:
+      tags:
+      - Session
+      summary: Read the signed-in account
+      responses:
+        '200':
+          description: Read the signed-in account
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    $ref: '#/components/schemas/SessionUser'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/auth/logout:
+    post:
+      tags:
+      - Session
+      summary: Revoke the access token and clear the refresh cookie
+      responses:
+        '200':
+          description: Revoke the access token and clear the refresh cookie
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+        '401':
+          $ref: '#/components/responses/Error401'
+        '500':
+          $ref: '#/components/responses/Error500'
+      description: If a refresh cookie is supplied, its database record is removed.
+  /api/users:
+    get:
+      tags:
+      - Users
+      summary: List all accounts
+      responses:
+        '200':
+          description: List all accounts
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  count:
+                    type: integer
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Account'
+        '500':
+          $ref: '#/components/responses/Error500'
+      security: []
+  /api/users/me:
+    get:
+      tags:
+      - Users
+      summary: Read your account as a one-row list
+      responses:
+        '200':
+          description: Read your account as a one-row list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  count:
+                    type: integer
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Account'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/users/me/avatar:
+    post:
+      tags:
+      - Users
+      summary: Upload or replace your avatar
+      responses:
+        '200':
+          description: Upload or replace your avatar
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  user:
+                    $ref: '#/components/schemas/SessionUser'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '413':
+          $ref: '#/components/responses/Error413'
+        '500':
+          $ref: '#/components/responses/Error500'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              description: Send one JPEG, PNG or WebP file up to 2 MiB.
+              properties:
+                avatar:
+                  type: string
+                  format: binary
+                profileImage:
+                  type: string
+                  format: binary
+                image:
+                  type: string
+                  format: binary
+              minProperties: 1
+              maxProperties: 1
+              additionalProperties: false
+    put:
+      tags:
+      - Users
+      summary: Upload or replace your avatar
+      responses:
+        '200':
+          description: Upload or replace your avatar
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  user:
+                    $ref: '#/components/schemas/SessionUser'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '413':
+          $ref: '#/components/responses/Error413'
+        '500':
+          $ref: '#/components/responses/Error500'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              description: Send one JPEG, PNG or WebP file up to 2 MiB.
+              properties:
+                avatar:
+                  type: string
+                  format: binary
+                profileImage:
+                  type: string
+                  format: binary
+                image:
+                  type: string
+                  format: binary
+              minProperties: 1
+              maxProperties: 1
+              additionalProperties: false
+    delete:
+      tags:
+      - Users
+      summary: Remove your avatar
+      responses:
+        '200':
+          description: Remove your avatar
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  user:
+                    $ref: '#/components/schemas/SessionUser'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/uploads/avatars/{filename}:
+    parameters:
+    - name: filename
+      in: path
+      required: true
+      schema:
+        type: string
+    get:
+      tags:
+      - Users
+      summary: Download an avatar image
+      responses:
+        '200':
+          description: Download an avatar image
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        '404':
+          $ref: '#/components/responses/Error404'
+        '500':
+          $ref: '#/components/responses/Error500'
+      security: []
+  /api/categories:
+    get:
+      tags:
+      - Categories
+      summary: List personal categories
+      responses:
+        '200':
+          description: List personal categories
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  count:
+                    type: integer
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Category'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/seedCategories:
+    get:
+      tags:
+      - Categories
+      summary: List global categories
+      responses:
+        '200':
+          description: List global categories
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  count:
+                    type: integer
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Category'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/income:
+    get:
+      tags:
+      - Income
+      summary: List your income records
+      responses:
+        '200':
+          description: List your income records
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  count:
+                    type: integer
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Income'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: categoryId
+        in: query
+        schema:
+          type: integer
+      - name: startDate
+        in: query
+        schema:
+          type: string
+          format: date
+      - name: endDate
+        in: query
+        schema:
+          type: string
+          format: date
+    post:
+      tags:
+      - Income
+      summary: Create an income record
+      responses:
+        '201':
+          description: Create an income record
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/Income'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '500':
+          $ref: '#/components/responses/Error500'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                categoryId:
+                  type: integer
+                title:
+                  type: string
+                  minLength: 1
+                  maxLength: 150
+                description:
+                  type:
+                  - string
+                  - 'null'
+                amount:
+                  oneOf:
+                  - type: number
+                    minimum: 0.01
+                    maximum: 99999999.99
+                    multipleOf: 0.01
+                  - type: string
+                    description: Positive decimal amount with at most eight integer digits and two fractional digits.
+                incomeDate:
+                  type: string
+                  format: date
+              required:
+              - categoryId
+              - title
+              - amount
+              - incomeDate
+  /api/incomes:
+    get:
+      tags:
+      - Income
+      summary: List income across all accounts
+      responses:
+        '200':
+          description: List income across all accounts
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  count:
+                    type: integer
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: integer
+                        user_id:
+                          type: integer
+                        category_id:
+                          type: integer
+                        title:
+                          type: string
+                        description:
+                          type:
+                          - string
+                          - 'null'
+                        amount:
+                          type: string
+                        income_date:
+                          type: string
+                          format: date
+                        created_at:
+                          type: string
+                        updated_at:
+                          type: string
+        '401':
+          $ref: '#/components/responses/Error401'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/income/{id}:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+    get:
+      tags:
+      - Income
+      summary: Read one income record
+      responses:
+        '200':
+          description: Read one income record
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/Income'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '500':
+          $ref: '#/components/responses/Error500'
+    patch:
+      tags:
+      - Income
+      summary: Update an owned income record
+      responses:
+        '200':
+          description: Update an owned income record
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/Income'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '500':
+          $ref: '#/components/responses/Error500'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                categoryId:
+                  type: integer
+                title:
+                  type: string
+                  minLength: 1
+                  maxLength: 150
+                description:
+                  type:
+                  - string
+                  - 'null'
+                amount:
+                  oneOf:
+                  - type: number
+                    minimum: 0.01
+                    maximum: 99999999.99
+                    multipleOf: 0.01
+                  - type: string
+                    description: Positive decimal amount with at most eight integer digits and two fractional digits.
+                incomeDate:
+                  type: string
+                  format: date
+              minProperties: 1
+    delete:
+      tags:
+      - Income
+      summary: Delete an owned income record
+      responses:
+        '200':
+          description: Delete an owned income record
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/income/categories:
+    get:
+      tags:
+      - Categories
+      summary: List global and personal income categories
+      responses:
+        '200':
+          description: List global and personal income categories
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  count:
+                    type: integer
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Category'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/income/category:
+    post:
+      tags:
+      - Categories
+      summary: Create a personal income category
+      responses:
+        '201':
+          description: Create a personal income category
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: integer
+                      userId:
+                        type: integer
+                      name:
+                        type: string
+                      categoryType:
+                        type: string
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '500':
+          $ref: '#/components/responses/Error500'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  maxLength: 100
+              required:
+              - name
+  /api/expense:
+    get:
+      tags:
+      - Expense
+      summary: List your expense records
+      responses:
+        '200':
+          description: List your expense records
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  count:
+                    type: integer
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Expense'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: categoryId
+        in: query
+        schema:
+          type: integer
+      - name: startDate
+        in: query
+        schema:
+          type: string
+          format: date
+      - name: endDate
+        in: query
+        schema:
+          type: string
+          format: date
+    post:
+      tags:
+      - Expense
+      summary: Create an expense record
+      responses:
+        '201':
+          description: Create an expense record
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/Expense'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '500':
+          $ref: '#/components/responses/Error500'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                categoryId:
+                  type: integer
+                title:
+                  type: string
+                  minLength: 1
+                  maxLength: 150
+                description:
+                  type:
+                  - string
+                  - 'null'
+                amount:
+                  oneOf:
+                  - type: number
+                    minimum: 0.01
+                    maximum: 99999999.99
+                    multipleOf: 0.01
+                  - type: string
+                    description: Positive decimal amount with at most eight integer digits and two fractional digits.
+                expenseDate:
+                  type: string
+                  format: date
+              required:
+              - categoryId
+              - title
+              - amount
+              - expenseDate
+  /api/expenses:
+    get:
+      tags:
+      - Expense
+      summary: List your expenses (alias)
+      responses:
+        '200':
+          description: List your expenses (alias)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  count:
+                    type: integer
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Expense'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '500':
+          $ref: '#/components/responses/Error500'
+      parameters:
+      - name: categoryId
+        in: query
+        schema:
+          type: integer
+      - name: startDate
+        in: query
+        schema:
+          type: string
+          format: date
+      - name: endDate
+        in: query
+        schema:
+          type: string
+          format: date
+  /api/expense/{id}:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+    get:
+      tags:
+      - Expense
+      summary: Read one expense record
+      responses:
+        '200':
+          description: Read one expense record
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/Expense'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '500':
+          $ref: '#/components/responses/Error500'
+    patch:
+      tags:
+      - Expense
+      summary: Update an owned expense record
+      responses:
+        '200':
+          description: Update an owned expense record
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/Expense'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '500':
+          $ref: '#/components/responses/Error500'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                categoryId:
+                  type: integer
+                title:
+                  type: string
+                  minLength: 1
+                  maxLength: 150
+                description:
+                  type:
+                  - string
+                  - 'null'
+                amount:
+                  oneOf:
+                  - type: number
+                    minimum: 0.01
+                    maximum: 99999999.99
+                    multipleOf: 0.01
+                  - type: string
+                    description: Positive decimal amount with at most eight integer digits and two fractional digits.
+                expenseDate:
+                  type: string
+                  format: date
+              minProperties: 1
+    delete:
+      tags:
+      - Expense
+      summary: Delete an owned expense record
+      responses:
+        '200':
+          description: Delete an owned expense record
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/expense/categories:
+    get:
+      tags:
+      - Categories
+      summary: List global and personal expense categories
+      responses:
+        '200':
+          description: List global and personal expense categories
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  count:
+                    type: integer
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Category'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/expense/category:
+    post:
+      tags:
+      - Categories
+      summary: Create a personal expense category
+      responses:
+        '201':
+          description: Create a personal expense category
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: integer
+                      userId:
+                        type: integer
+                      name:
+                        type: string
+                      categoryType:
+                        type: string
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '500':
+          $ref: '#/components/responses/Error500'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  maxLength: 100
+              required:
+              - name
+  /api/balance:
+    get:
+      tags:
+      - Balance
+      summary: Read your balance and lifetime totals
+      responses:
+        '200':
+          description: Read your balance and lifetime totals
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      total_income:
+                        type: string
+                      total_expenses:
+                        type: string
+                      total_savings:
+                        type: string
+                      available_balance:
+                        type: string
+        '401':
+          $ref: '#/components/responses/Error401'
+        '500':
+          $ref: '#/components/responses/Error500'
+  /api/saving-goals:
+    get:
+      tags:
+      - Savings goals
+      summary: List your goals and savings progress
+      responses:
+        '200':
+          description: List your goals and savings progress
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Goal'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '500':
+          $ref: '#/components/responses/Error500'
+    post:
+      tags:
+      - Savings goals
+      summary: Create a goal with optional opening funds
+      responses:
+        '201':
+          description: Create a goal with optional opening funds
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/Goal'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '500':
+          $ref: '#/components/responses/Error500'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                  minLength: 1
+                  maxLength: 150
+                description:
+                  type:
+                  - string
+                  - 'null'
+                target_date:
+                  type:
+                  - string
+                  - 'null'
+                  format: date
+                target_amount:
+                  type: number
+                  minimum: 0.01
+                  maximum: 99999999.99
+                  multipleOf: 0.01
+                initial_amount:
+                  type: number
+                  minimum: 0
+                  maximum: 99999999.99
+                  multipleOf: 0.01
+              required:
+              - title
+              - target_amount
+  /api/saving-goals/{id}:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+    patch:
+      tags:
+      - Savings goals
+      summary: Edit or fund a goal
+      responses:
+        '200':
+          description: Edit or fund a goal
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/Goal'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '500':
+          $ref: '#/components/responses/Error500'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                  minLength: 1
+                  maxLength: 150
+                description:
+                  type:
+                  - string
+                  - 'null'
+                target_date:
+                  type:
+                  - string
+                  - 'null'
+                  format: date
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 150
+                allocation_amount:
+                  type: number
+                  minimum: 0.01
+                  maximum: 99999999.99
+                  multipleOf: 0.01
+              minProperties: 1
+    delete:
+      tags:
+      - Savings goals
+      summary: Delete a goal and release its reserved funds
+      responses:
+        '200':
+          description: Delete a goal and release its reserved funds
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: integer
+                      transferred_amount:
+                        type: string
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          description: Repeat with transfer_to_balance set to true to confirm.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    const: TRANSFER_CONFIRMATION_REQUIRED
+                  error:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: integer
+                      current_savings:
+                        type: string
+        '500':
+          $ref: '#/components/responses/Error500'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                transfer_to_balance:
+                  type: boolean
+  /:
+    get:
+      tags:
+      - Utilities
+      summary: Check the server
+      responses:
+        '200':
+          description: Check the server
+          content:
+            text/html:
+              schema:
+                type: string
+                example: Hello World!
+        '500':
+          $ref: '#/components/responses/Error500'
+      security: []
+  /tables:
+    get:
+      tags:
+      - Utilities
+      summary: List database tables
+      responses:
+        '200':
+          description: List database tables
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties:
+                    type: string
+        '500':
+          $ref: '#/components/responses/Error500'
+      security: []
+components:
+  securitySchemes:
+    Bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    RefreshCookie:
+      type: apiKey
+      in: cookie
+      name: refresh_token
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+    SessionUser:
+      type: object
+      properties:
+        userId:
+          type: integer
+        username:
+          type: string
+        email:
+          type: string
+        profileImage:
+          type:
+          - string
+          - 'null'
+    Account:
+      type: object
+      properties:
+        id:
+          type: integer
+        username:
+          type: string
+        email:
+          type: string
+        profile_image:
+          type:
+          - string
+          - 'null'
+        created_at:
+          type: string
+    Category:
+      type: object
+      properties:
+        id:
+          type: integer
+        user_id:
+          type:
+          - integer
+          - 'null'
+        name:
+          type: string
+        category_type:
+          type: string
+    Income:
+      type: object
+      properties:
+        id:
+          type: integer
+        user_id:
+          type: integer
+        category_id:
+          type: integer
+        title:
+          type: string
+        description:
+          type:
+          - string
+          - 'null'
+        amount:
+          type: string
+        income_date:
+          type: string
+          format: date
+        created_at:
+          type: string
+        updated_at:
+          type: string
+        category_name:
+          type: string
+        category_type:
+          type: string
+    Expense:
+      type: object
+      properties:
+        id:
+          type: integer
+        user_id:
+          type: integer
+        category_id:
+          type: integer
+        title:
+          type: string
+        description:
+          type:
+          - string
+          - 'null'
+        amount:
+          type: string
+        expense_date:
+          type: string
+          format: date
+        created_at:
+          type: string
+        updated_at:
+          type: string
+        category_name:
+          type: string
+        category_type:
+          type: string
+    Goal:
+      type: object
+      properties:
+        id:
+          type: integer
+        user_id:
+          type: integer
+        title:
+          type: string
+        description:
+          type:
+          - string
+          - 'null'
+        target_amount:
+          type: string
+        target_date:
+          type:
+          - string
+          - 'null'
+          format: date
+        current_savings:
+          type: string
+        status:
+          type: string
+        created_at:
+          type: string
+  responses:
+    Error400:
+      description: Invalid input
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error401:
+      description: Missing or invalid credentials
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error404:
+      description: Resource unavailable
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error409:
+      description: Conflict
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error413:
+      description: Payload too large
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Error500:
+      description: Server or database error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
