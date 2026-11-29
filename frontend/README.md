@@ -43,30 +43,39 @@ MoneyWise Tracker is a personal finance web application built with React and Vit
 
 ## Prerequisites
 
-Install the following before running the project:
-
-- Node.js 20 or newer
-- npm
+Use Node.js 22.13 or newer on the 22.x LTS line and npm. Start the Express API using the [backend setup guide](../backend/README.md#setup) and leave it running. The frontend connects to Express whether the backend uses Layerbase or local MySQL. Database credentials and the JWT signing secret belong in `backend/.env`.
 
 ## Getting Started
 
-1. Install dependencies:
+1. Open a second terminal at the repository root and install the frontend dependencies.
 
-```bash
-npm install
-```
+   ```sh
+   cd frontend
+   npm ci
+   ```
 
-2. Start the development server:
+2. Create `frontend/.env` from the included template. If you already have this file, edit it in place.
 
-```bash
-npm run dev
-```
+   ```sh
+   cp .env.example .env
+   ```
 
-3. Open the local URL shown in the terminal. Vite usually uses:
+   For a backend running locally on port 3000, use these values:
 
-```text
-http://localhost:5173
-```
+   ```dotenv
+   VITE_API_BASE_URL=/api
+   API_PROXY_TARGET=http://127.0.0.1:3000
+   ```
+
+   The browser sends requests to `/api`. Vite forwards them to `API_PROXY_TARGET`. If Express runs on a different host or port, update the proxy target to that server’s origin, without a trailing `/api`.
+
+3. Start Vite and open [MoneyWise](http://127.0.0.1:5173). Restart Vite after changing `.env`.
+
+   ```sh
+   npm run dev
+   ```
+
+4. Log in with the [demo credentials](../backend/README.md#try-the-app) or select **Register** to create an account. Signing in and loading the dashboard checks the frontend-to-API connection.
 
 ## Available Scripts
 
@@ -104,11 +113,9 @@ Runs ESLint across the project.
 
 ## Data Persistence
 
-Income, expense, and category records are saved through the backend API. During development, Vite proxies `/api` to `http://127.0.0.1:3000`. Start the backend and its MySQL database before signing in. From the backend folder, `npm.cmd run dev:full` starts both apps.
+The Express API stores income, expenses, categories, and savings goals in MySQL. The frontend loads the signed-in user's records through the API.
 
-Savings goals are a local demo stored under `moneywise:savings:<userId>`. Older `financeData` records are left untouched and are not uploaded to the backend.
-
-Copy `.env.example` to `.env.local` only if you need different API settings. For a deployed static frontend, set `VITE_API_BASE_URL` to the backend's full API URL and configure `FRONTEND_ORIGIN` on the backend. The development proxy is not included in a production build.
+For a production build, configure `VITE_API_BASE_URL` before running `npm run build`. Use `/api` if your hosting forwards that path to Express. For a separate API origin, use its full URL including `/api` and set `FRONTEND_ORIGIN` on the backend to the exact frontend origin. `API_PROXY_TARGET` configures the Vite development server.
 
 ## Notes
 
