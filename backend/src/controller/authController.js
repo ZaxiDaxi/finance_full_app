@@ -2,7 +2,14 @@ import bcrypt from 'bcryptjs';
 import isEmail from 'validator/lib/isEmail.js';
 import pool from '../config/database.js';
 
-import { createAccessToken, createRefreshToken, hashRefreshToken, refreshLifetimeSeconds } from '../utils/tokens.js';
+import {
+  createAccessToken,
+  createRefreshToken,
+  getBearerToken,
+  hashRefreshToken,
+  refreshLifetimeSeconds,
+  revokeAccessToken,
+} from '../utils/tokens.js';
 
 const refreshCookieOptions = {
   httpOnly: true,
@@ -116,6 +123,12 @@ export async function loginUser(req, res) {
 }
 
 export async function logoutUser(req, res) {
+  const accessToken = req.accessToken || getBearerToken(req);
+
+  if (accessToken) {
+    await revokeAccessToken(accessToken, pool, req.tokenPayload);
+  }
+
   const refreshToken = getRefreshToken(req);
 
   if (refreshToken) {

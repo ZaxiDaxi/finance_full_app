@@ -1,8 +1,12 @@
 import { useState } from "react";
+import { Image as ImageIcon } from "lucide-react";
 import { useFinance } from "../context/useFinance.jsx";
+import { getRecordImageUrl } from "../lib/api.js";
 import SummaryCard from "../components/SummaryCard.jsx";
 import ActionButton from "../components/ActionButton.jsx";
 import MonthPicker from "../components/MonthPicker.jsx";
+import RecordImageField from "../components/RecordImageField.jsx";
+import RecordImageModal from "../components/RecordImageModal.jsx";
 
 const currencyFormatter = new Intl.NumberFormat("en-US", {
   style: "currency",
@@ -70,6 +74,10 @@ function Income() {
   const [newCategory, setNewCategory] = useState("");
 
   const [formData, setFormData] = useState(getEmptyForm());
+  const [imageFile, setImageFile] = useState(null);
+  const [existingImageFilename, setExistingImageFilename] = useState(null);
+  const [removeExistingImage, setRemoveExistingImage] = useState(false);
+  const [previewRecord, setPreviewRecord] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [showForm, setShowForm] = useState(false);
   const [selectedMonth, setSelectedMonth] = useState("");
@@ -82,6 +90,7 @@ function Income() {
       amount: Number(income.amount) || 0,
       date: income.date || getTodayDate(),
       note: income.note || "",
+      imageFilename: income.imageFilename || null,
     }))
     .sort((a, b) => new Date(b.date) - new Date(a.date));
 
@@ -144,6 +153,9 @@ function Income() {
 
   function clearForm() {
     setFormData(getEmptyForm(allCategoryOptions[0] || "Salary"));
+    setImageFile(null);
+    setExistingImageFilename(null);
+    setRemoveExistingImage(false);
     setNewCategory("");
     setCategoryNotice("");
     setEditingId(null);
@@ -155,6 +167,9 @@ function Income() {
     setCategoryNotice("");
     setNewCategory("");
     setFormData(getEmptyForm(allCategoryOptions[0] || "Salary"));
+    setImageFile(null);
+    setExistingImageFilename(null);
+    setRemoveExistingImage(false);
     setEditingId(null);
     setShowForm(true);
   }
@@ -210,6 +225,8 @@ function Income() {
       amount: Number(formData.amount),
       date: formData.date,
       note: formData.note,
+      imageFile,
+      removeImage: removeExistingImage,
     };
 
     try {
@@ -228,6 +245,9 @@ function Income() {
     setCategoryNotice("");
     setNewCategory("");
     setEditingId(income.id);
+    setImageFile(null);
+    setExistingImageFilename(income.imageFilename || null);
+    setRemoveExistingImage(false);
 
     const matchedCategory = allCategoryOptions.find(
       (cat) => cat.toLowerCase() === (income.category || "").toLowerCase(),
@@ -451,6 +471,26 @@ function Income() {
                   />
                 </div>
 
+                <RecordImageField
+                  inputId="income-image"
+                  label="Attachment / Income Image (Optional)"
+                  selectedFile={imageFile}
+                  existingImageFilename={existingImageFilename}
+                  removeExistingImage={removeExistingImage}
+                  disabled={busy}
+                  onSelectFile={(file) => {
+                    setImageFile(file);
+                    if (file) setRemoveExistingImage(false);
+                  }}
+                  onRemoveImage={() => {
+                    if (imageFile) {
+                      setImageFile(null);
+                    } else if (existingImageFilename) {
+                      setRemoveExistingImage(true);
+                    }
+                  }}
+                />
+
                 <div className="flex flex-col gap-3 pt-2 sm:flex-row">
                   <button
                     type="submit"
@@ -614,6 +654,16 @@ function Income() {
                             <span className="inline-flex rounded-full bg-[#ec7195]/15 px-2.5 py-0.5 text-xs font-semibold text-[var(--mw-pink-text)]">
                               {income.category}
                             </span>
+                            {income.imageFilename && (
+                              <button
+                                type="button"
+                                onClick={() => setPreviewRecord(income)}
+                                className="inline-flex items-center gap-1 rounded-full border border-[#ec7195]/30 bg-[#ec7195]/10 px-2.5 py-0.5 text-xs font-semibold text-[#ec7195] transition hover:bg-[#ec7195]/20"
+                              >
+                                <ImageIcon className="h-3 w-3" />
+                                <span>View Image</span>
+                              </button>
+                            )}
                           </div>
                           <p className="mt-1.5 text-xs text-[var(--mw-text-muted)]">
                             {income.note || "No note added"}
@@ -689,9 +739,38 @@ function Income() {
                         </td>
 
                         <td className="px-6 py-4">
-                          <p className="text-sm font-bold text-[var(--mw-text)]">
-                            {income.title}
-                          </p>
+                          <div className="flex items-center gap-3">
+                            {income.imageFilename && (
+                              <button
+                                type="button"
+                                onClick={() => setPreviewRecord(income)}
+                                title="View attached image"
+                                aria-label={`View image for ${income.title}`}
+                                className="h-10 w-10 shrink-0 overflow-hidden rounded-xl border border-[#ec7195]/35 bg-[var(--mw-surface)] transition hover:scale-105"
+                              >
+                                <img
+                                  src={getRecordImageUrl(income.imageFilename)}
+                                  alt={`Attachment for ${income.title}`}
+                                  className="h-full w-full object-cover"
+                                />
+                              </button>
+                            )}
+                            <div>
+                              <p className="text-sm font-bold text-[var(--mw-text)]">
+                                {income.title}
+                              </p>
+                              {income.imageFilename && (
+                                <button
+                                  type="button"
+                                  onClick={() => setPreviewRecord(income)}
+                                  className="mt-0.5 inline-flex items-center gap-1 text-xs font-semibold text-[#ec7195] hover:underline"
+                                >
+                                  <ImageIcon className="h-3 w-3" />
+                                  <span>View Image</span>
+                                </button>
+                              )}
+                            </div>
+                          </div>
                         </td>
 
                         <td className="px-6 py-4">
@@ -738,6 +817,13 @@ function Income() {
           </article>
         </section>
       </div>
+
+      {previewRecord && (
+        <RecordImageModal
+          record={previewRecord}
+          onClose={() => setPreviewRecord(null)}
+        />
+      )}
     </main>
   );
 }

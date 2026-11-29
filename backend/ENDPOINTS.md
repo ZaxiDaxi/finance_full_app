@@ -16,7 +16,7 @@ Protected requests identify the user from `Authorization: Bearer <token>`. Omit 
 | POST `/auth/login` | Public. Send `email`, `password` | 200, `{ token, tokenType, expiresIn, user }`. Sets the refresh cookie. |
 | POST `/auth/refresh` | Refresh cookie, empty body | 200, `{ token, tokenType, expiresIn }`. Rotates the cookie. |
 | GET `/auth/me` | Bearer token | 200, `{ user }` |
-| POST `/auth/logout` | Bearer token and refresh cookie, empty body | 200, `{ message }`. Clears the cookie. |
+| POST `/auth/logout` | Bearer token and refresh cookie, empty body | 200, `{ message }`. Revokes the access token and clears the cookie. |
 
 The session user contains `userId`, `username`, `email`, and `profileImage` (avatar filename or `null`). Token lifetime is in seconds. For direct browser requests use `credentials: "include"` so login, refresh and logout can exchange the HttpOnly cookie. The frontend client retries a protected request once after refreshing an expired token.
 
@@ -101,9 +101,11 @@ All transaction routes require a bearer token. In the table, replace `{type}` wi
 | --- | --- | --- |
 | GET `/{type}` | List the user’s records newest transaction date first. Optional query parameters `categoryId`, `startDate`, `endDate` | 200, `{ message, count, data: Record[] }` |
 | GET `/{type}/:id` | Read one owned record | 200, `{ message, data: Record }` |
-| POST `/{type}` | Create a record | 201, `{ message, data: Record }` |
-| PATCH `/{type}/:id` | Send only fields being changed | 200, `{ message, data: Record }` |
-| DELETE `/{type}/:id` | Delete an owned record | 200 with a success `message` |
+| POST `/{type}` | Create a record (`application/json` or `multipart/form-data` with optional `image` JPEG/PNG <= 2 MB) | 201, `{ message, data: Record }` |
+| PATCH `/{type}/:id` | Send only fields being changed (`application/json` or `multipart/form-data` with optional `image` or `removeImage: true`) | 200, `{ message, data: Record }` |
+| POST `/{type}/:id/image`, PUT `/{type}/:id/image` | Upload or replace an owned record's JPEG/PNG image (`multipart/form-data`, field `image`, max 2 MB) | 200, `{ message, data: Record }` |
+| DELETE `/{type}/:id/image` | Remove an owned record's attached image | 200, `{ message, data: Record }` |
+| DELETE `/{type}/:id` | Delete an owned record (and its attached image file, if any) | 200 with a success `message` |
 | GET `/expenses` | Alias for the current user’s expense list | 200, same as GET `/expense` |
 | GET `/incomes` | Returns raw income rows across **all accounts**. Use singular `/income` for personal screens. | 200, `{ message, count, data }` |
 
@@ -121,7 +123,7 @@ Create income with an ID from GET `/income/categories`. For expenses, use an exp
 
 Category ID, title, amount and transaction date are required on create. Titles allow up to 150 characters. Amounts must be positive with at most eight integer digits and two decimal places. For date filters, the start and end dates are inclusive.
 
-The joined record exposes `id`, `user_id`, `title`, `description`, `amount`, `category_id`, `category_name`, `category_type`, and `income_date` or `expense_date`. Read the snake_case response fields even though write requests use camelCase.
+The joined record exposes `id`, `user_id`, `title`, `description`, `amount`, `image_filename`, `category_id`, `category_name`, `category_type`, and `income_date` or `expense_date`. Read the snake_case response fields even though write requests use camelCase. Uploaded record images are served at `GET /uploads/records/:filename`.
 
 ## Categories, users and utilities
 

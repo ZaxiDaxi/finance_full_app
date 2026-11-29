@@ -1,0 +1,1 @@
+ALTER TABLE incomes ADD COLUMN image_filename VARCHAR(255) DEFAULT NULL;

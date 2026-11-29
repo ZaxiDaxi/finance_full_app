@@ -21,6 +21,11 @@ export function getAvatarUrl(profileImage) {
   return `${API_BASE}/uploads/avatars/${encodeURIComponent(profileImage)}`;
 }
 
+export function getRecordImageUrl(imageFilename) {
+  if (!imageFilename) return null;
+  return `${API_BASE}/uploads/records/${encodeURIComponent(imageFilename)}`;
+}
+
 async function send(path, { body, headers, ...options } = {}) {
   const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
   let response;
