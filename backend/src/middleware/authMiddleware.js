@@ -31,7 +31,7 @@ export async function requireAuth(req, res, next) {
   }
 
   const [users] = await pool.execute(
-    'SELECT id AS userId, username, email FROM users WHERE id = ?',
+    'SELECT id AS userId, username, email, profile_image AS profileImage FROM users WHERE id = ?',
     [userId],
   );
   const user = users[0];

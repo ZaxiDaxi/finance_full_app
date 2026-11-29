@@ -65,7 +65,7 @@ export async function registerUser(req, res) {
       [username, email, passwordHash],
     );
 
-    const user = { userId: result.insertId, username, email };
+    const user = { userId: result.insertId, username, email, profileImage: null };
     return res.status(201).json({ user });
   } catch (error) {
     if (error.code === 'ER_DUP_ENTRY') {
@@ -83,7 +83,7 @@ export async function loginUser(req, res) {
   }
 
   const [users] = await pool.execute(
-    'SELECT id AS userId, username, email, password_hash FROM users WHERE email = ?',
+    'SELECT id AS userId, username, email, profile_image AS profileImage, password_hash FROM users WHERE email = ?',
     [email.trim().toLowerCase()],
   );
   const account = users[0];
@@ -103,6 +103,7 @@ export async function loginUser(req, res) {
     userId: account.userId,
     username: account.username,
     email: account.email,
+    profileImage: account.profileImage || null,
   };
 
   const access = createAccessToken(user.userId);

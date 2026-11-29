@@ -18,7 +18,7 @@ Protected requests identify the user from `Authorization: Bearer <token>`. Omit 
 | GET `/auth/me` | Bearer token | 200, `{ user }` |
 | POST `/auth/logout` | Bearer token and refresh cookie, empty body | 200, `{ message }`. Clears the cookie. |
 
-The session user contains `userId`, `username`, and `email`. Token lifetime is in seconds. For direct browser requests use `credentials: "include"` so login, refresh and logout can exchange the HttpOnly cookie. The frontend client retries a protected request once after refreshing an expired token.
+The session user contains `userId`, `username`, `email`, and `profileImage` (avatar filename or `null`). Token lifetime is in seconds. For direct browser requests use `credentials: "include"` so login, refresh and logout can exchange the HttpOnly cookie. The frontend client retries a protected request once after refreshing an expired token.
 
 ## Balance
 
@@ -131,8 +131,11 @@ The joined record exposes `id`, `user_id`, `title`, `description`, `amount`, `ca
 | POST `/income/category`, POST `/expense/category` | Protected. Send `{"name":"Freelance"}`. Names allow up to 100 characters. | 201, `{ message, data: { id, userId, name, categoryType } }` |
 | GET `/categories` | Protected. Personal categories across both types | 200, `{ message, count, data }` |
 | GET `/seedCategories` | Public. Global categories | 200, `{ message, count, data }` |
-| GET `/users` | Public. All users | 200, `{ message, count, data }`. Rows contain `id, username, email, created_at`. |
+| GET `/users` | Public. All users | 200, `{ message, count, data }`. Rows contain `id, username, email, profile_image, created_at`. |
 | GET `/users/me` | Protected. Current user’s database record | 200, same envelope as `/users`, including the array |
+| POST `/users/me/avatar`, PUT `/users/me/avatar` | Protected. `multipart/form-data` with field `avatar` (valid JPEG, PNG, or WebP, max 2 MB) | 200, `{ message, user }`. Rejects unsupported types with 400 and oversized files with 413. |
+| DELETE `/users/me/avatar` | Protected. Removes the signed-in user's custom profile image | 200, `{ message, user }` |
+| GET `/uploads/avatars/:filename` | Public. Serves a validated uploaded avatar image | 200 image stream, or 404 |
 | GET `/` (outside /api) | Public. Server check | 200, plain text `Hello World!` |
 | GET `/tables` (outside /api) | Public. Database utility | 200, raw JSON array from MySQL `SHOW TABLES` |
 

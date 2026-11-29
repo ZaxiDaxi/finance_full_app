@@ -16,18 +16,24 @@ export class ApiError extends Error {
   }
 }
 
+export function getAvatarUrl(profileImage) {
+  if (!profileImage) return null;
+  return `${API_BASE}/uploads/avatars/${encodeURIComponent(profileImage)}`;
+}
+
 async function send(path, { body, headers, ...options } = {}) {
+  const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
   let response;
   try {
     response = await fetch(`${API_BASE}${path}`, {
       ...options,
       credentials: "include",
       headers: {
-        ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+        ...(body !== undefined && !isFormData ? { "Content-Type": "application/json" } : {}),
         ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
         ...headers,
       },
-      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+      ...(body !== undefined ? { body: isFormData ? body : JSON.stringify(body) } : {}),
     });
   } catch (error) {
     if (error.name === "AbortError") throw error;
