@@ -50,8 +50,38 @@ export function AuthProvider({ children }) {
     setUser(null);
   }
 
+  async function uploadAvatar(file) {
+    const formData = new FormData();
+    formData.append("avatar", file);
+    const data = await apiRequest("/users/me/avatar", {
+      method: "POST",
+      body: formData,
+    });
+    setUser(data.user);
+    return data;
+  }
+
+  async function removeAvatar() {
+    const data = await apiRequest("/users/me/avatar", {
+      method: "DELETE",
+    });
+    setUser(data.user);
+    return data;
+  }
+
   return (
-    <AuthContext.Provider value={{ user, loading, sessionError, signIn, register, signOut }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        loading,
+        sessionError,
+        signIn,
+        register,
+        signOut,
+        uploadAvatar,
+        removeAvatar,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

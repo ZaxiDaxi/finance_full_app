@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import {
   BarChart2,
   Briefcase,
+  Camera,
   ChevronDown,
   Home,
   LogOut,
@@ -17,7 +18,9 @@ import {
 import { useAuth } from "../context/useAuth.js";
 import { useFinance } from "../context/useFinance.jsx";
 import { useTheme } from "../context/useTheme.js";
-import profileImage from "../assets/images.jpeg";
+import { getAvatarUrl } from "../lib/api.js";
+import ProfileImageModal from "./ProfileImageModal.jsx";
+import defaultProfileImage from "../assets/images.jpeg";
 
 const mainLinks = [
   { to: "/", label: "Dashboard", Icon: Home, end: true },
@@ -33,10 +36,22 @@ function Navbar() {
   const { isDark, toggleTheme } = useTheme();
   const location = useLocation();
   const [openAtPath, setOpenAtPath] = useState(null);
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [failedAvatarKey, setFailedAvatarKey] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   const menuOpen = openAtPath === location.pathname;
+  const uploadedAvatarUrl = getAvatarUrl(user?.profileImage);
+  const avatarSrc =
+    uploadedAvatarUrl && failedAvatarKey !== user?.profileImage
+      ? uploadedAvatarUrl
+      : defaultProfileImage;
+
+  function openProfileModal() {
+    setOpenAtPath(null);
+    setProfileModalOpen(true);
+  }
 
   function closeMenu() {
     setOpenAtPath(null);
@@ -193,8 +208,11 @@ function Navbar() {
           >
             <span className="rounded-full bg-gradient-to-tr from-[#ec7195] via-[#a88beb] to-[#858df4] p-[2px] shadow-md shadow-[#ec7195]/20">
               <img
-                src={profileImage}
+                src={avatarSrc}
                 alt=""
+                onError={() => {
+                  if (user?.profileImage) setFailedAvatarKey(user.profileImage);
+                }}
                 className="block h-9 w-9 rounded-full border-2 border-[var(--mw-bg)] object-cover sm:h-10 sm:w-10"
               />
             </span>
@@ -253,22 +271,44 @@ function Navbar() {
             aria-label="Account and navigation menu"
             className="mw-card fixed left-4 right-4 top-20 z-50 overflow-hidden p-3.5 sm:left-auto sm:right-8 sm:w-80"
           >
-            <div className="mb-3 flex items-center gap-3 rounded-2xl bg-[var(--mw-surface-inner)] px-3.5 py-3">
-              <span className="rounded-full bg-gradient-to-tr from-[#ec7195] to-[#858df4] p-[2px]">
-                <img
-                  src={profileImage}
-                  alt=""
-                  className="h-10 w-10 rounded-full border-2 border-[var(--mw-surface)] object-cover"
-                />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-bold text-[var(--mw-text)]">
-                  {user.username}
-                </p>
-                <p className="truncate text-xs text-[var(--mw-text-muted)]">
-                  {user.email || "Personal Finance Account"}
-                </p>
+            <div className="mb-3 rounded-2xl bg-[var(--mw-surface-inner)] px-3.5 py-3">
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={openProfileModal}
+                  aria-label="Change profile image"
+                  title="Change profile image"
+                  className="group relative shrink-0 rounded-full bg-gradient-to-tr from-[#ec7195] to-[#858df4] p-[2px]"
+                >
+                  <img
+                    src={avatarSrc}
+                    alt=""
+                    onError={() => {
+                      if (user?.profileImage) setFailedAvatarKey(user.profileImage);
+                    }}
+                    className="h-11 w-11 rounded-full border-2 border-[var(--mw-surface)] object-cover"
+                  />
+                  <span className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full border border-[var(--mw-surface)] bg-[#ec7195] text-white shadow-sm transition group-hover:scale-110">
+                    <Camera className="h-2.5 w-2.5" />
+                  </span>
+                </button>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-bold text-[var(--mw-text)]">
+                    {user.username}
+                  </p>
+                  <p className="truncate text-xs text-[var(--mw-text-muted)]">
+                    {user.email || "Personal Finance Account"}
+                  </p>
+                </div>
               </div>
+              <button
+                type="button"
+                onClick={openProfileModal}
+                className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl border border-[var(--mw-border-strong)] bg-[var(--mw-surface)] px-3 py-2 text-xs font-semibold text-[var(--mw-text)] transition hover:border-[#ec7195]/60 hover:text-[#ec7195]"
+              >
+                <Camera className="h-3.5 w-3.5 text-[#ec7195]" />
+                <span>{user.profileImage ? "Change profile image" : "Upload profile image"}</span>
+              </button>
             </div>
 
             {/* Links */}
@@ -324,6 +364,10 @@ function Navbar() {
             </div>
           </nav>
         </div>
+      )}
+
+      {profileModalOpen && (
+        <ProfileImageModal onClose={() => setProfileModalOpen(false)} />
       )}
     </>
   );
