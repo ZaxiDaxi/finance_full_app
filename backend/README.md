@@ -71,4 +71,10 @@ Run `npm run dev` from `backend/`. Open [the local tables endpoint](http://local
 
 ## Database maintenance
 
-Run `npm run db:schema` to apply the [schema](src/database/schema.sql) or `npm run db:seed` to load the [demo records](src/database/seed.sql) separately.
+Run these commands from `backend/`. They connect using `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, and `DB_NAME` in `backend/.env`. To load demo data into the database your API uses, make sure those settings point to the same database as `DATABASE_URL`.
+
+| Command | What it does |
+| --- | --- |
+| `npm run db:setup` | Runs the schema first, then the seed file. A fresh database gets all eight tables, sample categories, two demo accounts, and fictional income and expense records. |
+| `npm run db:schema` | Creates missing tables from [schema.sql](src/database/schema.sql). |
+| `npm run db:seed` | Loads the [demo data](src/database/seed.sql) into existing tables. Rerunning the seed skips matching records. |
