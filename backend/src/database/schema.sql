@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS incomes (
     description TEXT,
     amount DECIMAL(10,2) NOT NULL,
     income_date DATE NOT NULL,
+    image_filename VARCHAR(255),
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         ON UPDATE CURRENT_TIMESTAMP,
@@ -100,5 +101,13 @@ CREATE TABLE IF NOT EXISTS refresh_tokens (
     token_hash BINARY(32) PRIMARY KEY,
     user_id INT NOT NULL,
     expires_at DATETIME NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS revoked_access_tokens (
+    token_hash BINARY(32) PRIMARY KEY,
+    user_id INT NOT NULL,
+    expires_at DATETIME NOT NULL,
+    INDEX idx_revoked_access_tokens_expires_at (expires_at),
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;

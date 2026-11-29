@@ -1,8 +1,12 @@
 import { useState } from "react";
+import { Image as ImageIcon } from "lucide-react";
 import { useFinance } from "../context/useFinance.jsx";
+import { getRecordImageUrl } from "../lib/api.js";
 import SummaryCard from "../components/SummaryCard.jsx";
 import ActionButton from "../components/ActionButton.jsx";
 import MonthPicker from "../components/MonthPicker.jsx";
+import RecordImageField from "../components/RecordImageField.jsx";
+import RecordImageModal from "../components/RecordImageModal.jsx";
 
 const currencyFormatter = new Intl.NumberFormat("en-US", {
   style: "currency",
@@ -74,6 +78,10 @@ function Expense() {
   const [error, setError] = useState("");
 
   const [formData, setFormData] = useState(getEmptyForm(firstCategory));
+  const [imageFile, setImageFile] = useState(null);
+  const [existingImageFilename, setExistingImageFilename] = useState(null);
+  const [removeExistingImage, setRemoveExistingImage] = useState(false);
+  const [previewRecord, setPreviewRecord] = useState(null);
   const [newCategory, setNewCategory] = useState("");
   const [editingId, setEditingId] = useState(null);
   const [showForm, setShowForm] = useState(false);
@@ -88,6 +96,7 @@ function Expense() {
       amount: Number(expense.amount) || 0,
       date: expense.date || getTodayDate(),
       note: expense.note || "",
+      imageFilename: expense.imageFilename || null,
     }))
     .sort((a, b) => new Date(b.date) - new Date(a.date));
 
@@ -122,6 +131,9 @@ function Expense() {
 
   function resetForm() {
     setFormData(getEmptyForm(categoryOptions[0] || ""));
+    setImageFile(null);
+    setExistingImageFilename(null);
+    setRemoveExistingImage(false);
     setNewCategory("");
     setEditingId(null);
     setShowForm(false);
@@ -130,6 +142,9 @@ function Expense() {
   function openAddForm() {
     setError("");
     setFormData(getEmptyForm(categoryOptions[0] || ""));
+    setImageFile(null);
+    setExistingImageFilename(null);
+    setRemoveExistingImage(false);
     setNewCategory("");
     setEditingId(null);
     setShowForm(true);
@@ -174,6 +189,8 @@ function Expense() {
       amount: Number(formData.amount),
       date: formData.date,
       note: formData.note,
+      imageFile,
+      removeImage: removeExistingImage,
     };
 
     setBusy(true);
@@ -198,6 +215,9 @@ function Expense() {
       date: expense.date,
       note: expense.note,
     });
+    setImageFile(null);
+    setExistingImageFilename(expense.imageFilename || null);
+    setRemoveExistingImage(false);
 
     setEditingId(expense.id);
     setNewCategory("");
@@ -365,6 +385,26 @@ function Expense() {
                     className={inputClass}
                   />
                 </div>
+
+                <RecordImageField
+                  inputId="expense-image"
+                  label="Receipt / Expense Image (Optional)"
+                  selectedFile={imageFile}
+                  existingImageFilename={existingImageFilename}
+                  removeExistingImage={removeExistingImage}
+                  disabled={busy}
+                  onSelectFile={(file) => {
+                    setImageFile(file);
+                    if (file) setRemoveExistingImage(false);
+                  }}
+                  onRemoveImage={() => {
+                    if (imageFile) {
+                      setImageFile(null);
+                    } else if (existingImageFilename) {
+                      setRemoveExistingImage(true);
+                    }
+                  }}
+                />
 
                 <div className="flex flex-col gap-3 pt-2 sm:flex-row">
                   <button
@@ -551,11 +591,27 @@ function Expense() {
                   >
                     <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
                       <div className="flex items-start gap-4">
-                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[#858df4]/25 bg-[#858df4]/15 text-[var(--mw-blue-text)]">
-                          <span className="material-symbols-outlined">
-                            {getExpenseIcon(expense.category)}
-                          </span>
-                        </div>
+                        {expense.imageFilename ? (
+                          <button
+                            type="button"
+                            onClick={() => setPreviewRecord(expense)}
+                            title="View attached receipt image"
+                            aria-label={`View image for ${expense.title}`}
+                            className="group relative h-14 w-14 shrink-0 overflow-hidden rounded-2xl border border-[#ec7195]/35 bg-[var(--mw-surface)] shadow-sm transition hover:scale-105"
+                          >
+                            <img
+                              src={getRecordImageUrl(expense.imageFilename)}
+                              alt={`Receipt for ${expense.title}`}
+                              className="h-full w-full object-cover"
+                            />
+                          </button>
+                        ) : (
+                          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[#858df4]/25 bg-[#858df4]/15 text-[var(--mw-blue-text)]">
+                            <span className="material-symbols-outlined">
+                              {getExpenseIcon(expense.category)}
+                            </span>
+                          </div>
+                        )}
 
                         <div>
                           <div className="flex flex-wrap items-center gap-2.5">
@@ -565,6 +621,16 @@ function Expense() {
                             <span className="inline-flex rounded-full bg-[var(--mw-surface)] px-3 py-1 text-xs font-semibold text-[var(--mw-text-secondary)] border border-[var(--mw-border)]">
                               {expense.category}
                             </span>
+                            {expense.imageFilename && (
+                              <button
+                                type="button"
+                                onClick={() => setPreviewRecord(expense)}
+                                className="inline-flex items-center gap-1 rounded-full border border-[#ec7195]/30 bg-[#ec7195]/10 px-2.5 py-0.5 text-xs font-semibold text-[#ec7195] transition hover:bg-[#ec7195]/20"
+                              >
+                                <ImageIcon className="h-3 w-3" />
+                                <span>View Image</span>
+                              </button>
+                            )}
                           </div>
 
                           <p className="mt-1.5 text-sm text-[var(--mw-text-muted)]">
@@ -613,6 +679,13 @@ function Expense() {
           </article>
         </section>
       </div>
+
+      {previewRecord && (
+        <RecordImageModal
+          record={previewRecord}
+          onClose={() => setPreviewRecord(null)}
+        />
+      )}
     </main>
   );
 }
