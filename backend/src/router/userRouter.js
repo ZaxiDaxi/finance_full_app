@@ -1,6 +1,6 @@
 import express from 'express';
 import { requireAuth } from '../middleware/authMiddleware.js';
-import { parseAvatarUpload, serveRecordImage } from '../middleware/uploadMiddleware.js';
+import { parseAvatarUpload } from '../middleware/uploadMiddleware.js';
 import {
   deleteUserAvatar,
   getAllUsers,
@@ -14,9 +14,8 @@ const userRouter = express.Router();
 // Public endpoint. Password hashes are never returned.
 userRouter.get('/users', getAllUsers);
 
-// Publicly serve validated avatar and transaction record image files so <img> tags work cleanly.
+// Publicly serve validated avatar files so <img> tags work cleanly.
 userRouter.get('/uploads/avatars/:filename', serveUserAvatar);
-userRouter.get('/uploads/records/:filename', serveRecordImage);
 
 // Protected endpoint for the currently authenticated user.
 userRouter.get('/users/me', requireAuth, getUser);

@@ -12,7 +12,6 @@ function normalizeRecord(row, type) {
     amount: Number(row.amount),
     date: row[`${type}_date`].slice(0, 10),
     note: row.description || "",
-    imageFilename: row.image_filename || null,
   };
 }
 
@@ -87,31 +86,15 @@ export function FinanceProvider({ children }) {
   async function saveRecord(type, data, id) {
     const category = categories[type].find((item) => item.name.toLowerCase() === data.category.trim().toLowerCase())
       || await createCategory(type, data.category);
-
-    let body;
-    if (data.imageFile) {
-      const formData = new FormData();
-      formData.append("categoryId", String(category.id));
-      formData.append("title", data.title.trim());
-      formData.append("description", data.note.trim());
-      formData.append("amount", String(data.amount));
-      formData.append(`${type}Date`, data.date);
-      formData.append("image", data.imageFile);
-      body = formData;
-    } else {
-      body = {
+    const result = await apiRequest(`/${type}${id ? `/${id}` : ""}`, {
+      method: id ? "PATCH" : "POST",
+      body: {
         categoryId: category.id,
         title: data.title.trim(),
         description: data.note.trim(),
         amount: data.amount,
         [`${type}Date`]: data.date,
-        ...(data.removeImage ? { removeImage: true } : {}),
-      };
-    }
-
-    const result = await apiRequest(`/${type}${id ? `/${id}` : ""}`, {
-      method: id ? "PATCH" : "POST",
-      body,
+      },
     });
     const record = normalizeRecord(result.data, type);
     const setter = type === "income" ? setIncomes : setExpenses;

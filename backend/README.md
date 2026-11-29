@@ -64,7 +64,7 @@ Open **http://127.0.0.1:5173/**. Demo login: `demo@moneywise.local` / `MoneyWise
 
 Connected features: registration, login, session restoration, logout, income and expense creation/editing/deletion, categories, dashboard totals, and reports. Income supports month filtering; expenses support category and month filtering. Refreshing reloads income and expenses from MySQL.
 
-Savings goals and contributions use the authenticated savings API. Optional JPEG or PNG receipt/record uploads (up to 2 MB) are supported per income and expense transaction. Existing `financeData` browser records are not imported into MySQL.
+Savings goals and contributions use the authenticated savings API. User profile image uploads (JPEG, PNG, or WebP up to 2 MB) are supported; receipt uploads are not implemented. Existing `financeData` browser records are not imported into MySQL.
 
 To stop the local database without deleting its data: `docker compose -p moneywise-local stop`.
 
@@ -85,6 +85,7 @@ Database setup files:
 - `src/database/seed.sql`: inserts eight typed categories, two demo users, three incomes, and seven expenses
 - `src/database/migrations/001_refresh_tokens.sql`: adds the session table to an existing database
 - `src/database/migrations/002_drop_transaction_status.sql`: drops the `status` column from `incomes` and `expenses` on an existing database
+- `src/database/migrations/003_add_user_profile_image.sql`: adds the `profile_image` column to `users` on an existing database
 - `src/database/migrations/005_revoked_access_tokens.sql`: adds the revoked access tokens table to an existing database
 
 The Node-based setup scripts read your `.env` and work in PowerShell without the MySQL command-line client. They create missing tables and seed missing demo records without dropping the database.
