@@ -1,0 +1,348 @@
+@import "tailwindcss";
+@theme {
+  --color-mint: #87e7b7;
+  --color-line: #2a393b;
+  --color-muted: #a5b6b8;
+}
+:root {
+  font-family: "Geist Variable", Inter, Arial, sans-serif;
+  color: #eff5f3;
+  background: #080e11;
+  font-synthesis: none;
+}
+* {
+  box-sizing: border-box;
+}
+button,
+a {
+  touch-action: manipulation;
+}
+button {
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.32;
+  cursor: default;
+}
+button:focus-visible,
+a:focus-visible {
+  outline: 3px solid #87e7b7;
+  outline-offset: 3px;
+}
+.stage {
+  height: 100dvh;
+  position: relative;
+  overflow: hidden;
+}
+.deck {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1440px;
+  height: 810px;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(ellipse at 86% 46%, #10231f66, transparent 49%), #0c1418;
+}
+.topbar,
+.foot {
+  @apply flex shrink-0 items-center border-line px-16;
+}
+.topbar {
+  @apply h-[76px] border-b text-[24px];
+}
+.section-name {
+  @apply ml-6 border-l border-line pl-6 text-[16px] text-muted;
+}
+.slide {
+  @apply min-h-0 flex-1 px-16 py-8;
+}
+.foot {
+  @apply h-[72px] gap-4 border-t;
+}
+.foot-title {
+  @apply ml-auto mr-3 text-base text-muted;
+}
+.counter,
+.eyebrow,
+small,
+.chip,
+.progress,
+pre,
+code {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+.counter {
+  @apply text-[18px];
+}
+.eyebrow,
+small {
+  @apply text-[15px] font-medium tracking-[.10em] uppercase;
+}
+.eyebrow {
+  @apply text-mint;
+}
+small {
+  @apply mb-2 block text-muted;
+}
+.chip {
+  @apply rounded-md border border-line px-3 py-1 text-base text-slate-300;
+}
+.headline {
+  @apply text-[54px] font-semibold leading-[1.06] tracking-[-.053em];
+}
+.lead {
+  @apply max-w-[1150px] text-[23px] leading-snug text-muted;
+}
+.body {
+  @apply text-[21px] leading-[1.38] text-muted;
+}
+h3 {
+  @apply text-[25px] font-medium tracking-tight;
+}
+.cols {
+  @apply grid grid-cols-2 gap-12;
+}
+.quote {
+  @apply text-[49px] font-medium leading-[1.15] tracking-[-.045em];
+}
+.quote em {
+  @apply text-mint not-italic;
+}
+.tool,
+.btn,
+.primary {
+  @apply inline-flex items-center justify-center gap-2 rounded-md border border-line transition-colors hover:bg-white/10;
+}
+.tool {
+  @apply size-10;
+}
+.tool svg {
+  width: 19px;
+}
+.primary,
+.btn {
+  @apply px-4 py-2.5 text-base font-medium;
+}
+.primary {
+  @apply border-mint bg-mint text-[#12241e] hover:bg-emerald-200;
+}
+.progress {
+  @apply flex gap-1;
+}
+.progress button {
+  @apply flex h-8 w-5 items-center;
+}
+.progress button:after {
+  content: "";
+  height: 3px;
+  width: 100%;
+  background: #344345;
+}
+.progress .done:after {
+  background: var(--color-mint);
+}
+.codebox {
+  @apply rounded-md border border-line bg-[#101d21] p-5;
+}
+.codebox pre {
+  @apply whitespace-pre-wrap break-words text-[18px] leading-snug text-emerald-100;
+}
+.error .codebox {
+  @apply border-rose-400/60;
+}
+.error .eyebrow {
+  @apply text-rose-300;
+}
+th,
+td {
+  @apply border-b border-line py-2 pr-3;
+}
+th {
+  @apply text-sm font-medium text-muted;
+}
+td code {
+  @apply text-[16px];
+}
+.flow > div {
+  @apply rounded border border-line bg-white/[.025] px-4 py-2 text-[20px];
+}
+.flow i,
+.flow aside {
+  @apply block pl-4 text-[16px] not-italic text-muted;
+}
+.flow aside {
+  @apply float-right border-l border-line pl-2 text-amber-200;
+}
+dialog {
+  inset: 0;
+  margin: auto;
+  width: min(900px, 94vw);
+  max-height: 90dvh;
+  color: inherit;
+  background: #101b20;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+}
+dialog::backdrop {
+  background: #050a0ddd;
+}
+.modal {
+  @apply p-7;
+}
+.overview {
+  @apply grid grid-cols-3 gap-2;
+}
+.overview button {
+  @apply rounded border border-line p-3 text-left hover:bg-white/5;
+}
+.overview button[aria-current] {
+  border-color: var(--color-mint);
+}
+.overview small {
+  @apply text-[11px];
+}
+.notice {
+  @apply absolute right-12 top-20 rounded bg-white p-3 text-black;
+}
+@media (max-width: 700px) {
+  .overview {
+    grid-template-columns: 1fr 1fr;
+  }
+  .overview small {
+    font-size: 9px;
+  }
+  .modal {
+    padding: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *:before,
+  *:after {
+    scroll-behavior: auto !important;
+    transition-duration: 0s !important;
+  }
+}
+.er svg {
+  max-height: 340px;
+}
+.api-table td,
+.api-table th {
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+.diagram,
+.api-table {
+  min-width: 0;
+}
+.deck .api-table br {
+  display: none;
+}
+.deck .api-table td strong {
+  display: inline-block;
+  width: 66px;
+  font-size: 14px;
+}
+.deck .api-table td {
+  padding-block: 13px;
+  line-height: 1.25;
+}
+
+.slide-canvas {
+  height: 100%;
+}
+.tech-mark {
+  @apply inline-block size-6 shrink-0 object-contain;
+}
+.chip {
+  @apply inline-flex items-center gap-2;
+}
+.chip .tech-mark {
+  @apply size-4;
+}
+.track {
+  @apply rounded-md border border-line px-3 py-2 text-sm text-mint hover:bg-white/5;
+}
+.overview-section {
+  @apply my-4 text-base;
+}
+.method {
+  @apply inline-block min-w-[57px] rounded px-2 py-1 text-center font-mono text-sm font-semibold;
+}
+.reference-table {
+  @apply w-full self-start text-left text-[18px] leading-snug;
+}
+.reference-table td {
+  @apply py-3;
+}
+.reference-table td:nth-child(3) {
+  max-width: 390px;
+}
+.compact {
+  position: static;
+  width: 100%;
+  height: 100dvh;
+}
+.compact .topbar,
+.compact .foot {
+  height: 56px;
+  padding: 0 12px;
+  gap: 8px;
+}
+.compact .topbar {
+  font-size: 18px;
+}
+.compact .section-name,
+.compact .progress {
+  display: none;
+}
+.compact .topbar .gap-3 {
+  gap: 4px;
+}
+.compact .slide {
+  padding: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.compact .slide-canvas {
+  width: 1440px;
+  height: 662px;
+  padding: 32px 64px;
+}
+.compact .foot-title {
+  font-size: 12px;
+  margin: 0 auto 0 0;
+}
+.compact .counter {
+  font-size: 13px;
+}
+.compact .tool {
+  width: 34px;
+  height: 34px;
+}
+.progress button[aria-current]:after {
+  height: 6px;
+}
+.compact .topbar {
+  height: 86px;
+  position: relative;
+  padding-bottom: 30px;
+}
+.compact .section-name {
+  display: block;
+  position: absolute;
+  bottom: 1px;
+  left: 12px;
+  right: 12px;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  font-size: 13px;
+  line-height: 1.15;
+}
+.compact .section-name span {
+  display: none;
+}
