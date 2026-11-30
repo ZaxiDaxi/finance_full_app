@@ -1,0 +1,531 @@
+[
+  {
+    "name": "users",
+    "columns": [
+      {
+        "name": "id",
+        "type": "INT",
+        "nullable": false,
+        "default": null,
+        "keys": [
+          "PK",
+          "AI"
+        ],
+        "onUpdate": false
+      },
+      {
+        "name": "username",
+        "type": "VARCHAR(50)",
+        "nullable": false,
+        "default": null,
+        "keys": [
+          "UQ"
+        ],
+        "onUpdate": false
+      },
+      {
+        "name": "email",
+        "type": "VARCHAR(254)",
+        "nullable": false,
+        "default": null,
+        "keys": [
+          "UQ"
+        ],
+        "onUpdate": false
+      },
+      {
+        "name": "password_hash",
+        "type": "VARCHAR(255)",
+        "nullable": false,
+        "default": null,
+        "keys": [],
+        "onUpdate": false
+      },
+      {
+        "name": "profile_image",
+        "type": "VARCHAR(255)",
+        "nullable": true,
+        "default": "NULL",
+        "keys": [],
+        "onUpdate": false
+      },
+      {
+        "name": "created_at",
+        "type": "TIMESTAMP",
+        "nullable": true,
+        "default": "CURRENT_TIMESTAMP",
+        "keys": [],
+        "onUpdate": false
+      }
+    ],
+    "links": [],
+    "indexes": [],
+    "engine": null
+  },
+  {
+    "name": "categories",
+    "columns": [
+      {
+        "name": "id",
+        "type": "INT",
+        "nullable": false,
+        "default": null,
+        "keys": [
+          "PK",
+          "AI"
+        ],
+        "onUpdate": false
+      },
+      {
+        "name": "user_id",
+        "type": "INT",
+        "nullable": true,
+        "default": null,
+        "keys": [],
+        "onUpdate": false
+      },
+      {
+        "name": "name",
+        "type": "VARCHAR(100)",
+        "nullable": false,
+        "default": null,
+        "keys": [],
+        "onUpdate": false
+      },
+      {
+        "name": "category_type",
+        "type": "ENUM('income', 'expense')",
+        "nullable": false,
+        "default": null,
+        "keys": [],
+        "onUpdate": false
+      }
+    ],
+    "links": [
+      {
+        "column": "user_id",
+        "table": "users",
+        "key": "id",
+        "onDelete": "CASCADE"
+      }
+    ],
+    "indexes": [],
+    "engine": null
+  },
+  {
+    "name": "incomes",
+    "columns": [
+      {
+        "name": "id",
+        "type": "INT",
+        "nullable": false,
+        "default": null,
+        "keys": [
+          "PK",
+          "AI"
+        ],
+        "onUpdate": false
+      },
+      {
+        "name": "user_id",
+        "type": "INT",
+        "nullable": false,
+        "default": null,
+        "keys": [],
+        "onUpdate": false
+      },
+      {
+        "name": "category_id",
+        "type": "INT",
+        "nullable": false,
+        "default": null,
+        "keys": [],
+        "onUpdate": false
+      },
+      {
+        "name": "title",
+        "type": "VARCHAR(150)",
+        "nullable": false,
+        "default": null,
+        "keys": [],
+        "onUpdate": false
+      },
+      {
+        "name": "description",
+        "type": "TEXT",
+        "nullable": true,
+        "default": null,
+        "keys": [],
+        "onUpdate": false
+      },
+      {
+        "name": "amount",
+        "type": "DECIMAL(10,2)",
+        "nullable": false,
+        "default": null,
+        "keys": [],
+        "onUpdate": false
+      },
+      {
+        "name": "income_date",
+        "type": "DATE",
+        "nullable": false,
+        "default": null,
+        "keys": [],
+        "onUpdate": false
+      },
+      {
+        "name": "created_at",
+        "type": "TIMESTAMP",
+        "nullable": true,
+        "default": "CURRENT_TIMESTAMP",
+        "keys": [],
+        "onUpdate": false
+      },
+      {
+        "name": "updated_at",
+        "type": "TIMESTAMP",
+        "nullable": true,
+        "default": "CURRENT_TIMESTAMP",
+        "keys": [],
+        "onUpdate": true
+      }
+    ],
+    "links": [
+      {
+        "column": "user_id",
+        "table": "users",
+        "key": "id",
+        "onDelete": "CASCADE"
+      },
+      {
+        "column": "category_id",
+        "table": "categories",
+        "key": "id",
+        "onDelete": "RESTRICT"
+      }
+    ],
+    "indexes": [],
+    "engine": null
+  },
+  {
+    "name": "expenses",
+    "columns": [
+      {
+        "name": "id",
+        "type": "INT",
+        "nullable": false,
+        "default": null,
+        "keys": [
+          "PK",
+          "AI"
+        ],
+        "onUpdate": false
+      },
+      {
+        "name": "user_id",
+        "type": "INT",
+        "nullable": false,
+        "default": null,
+        "keys": [],
+        "onUpdate": false
+      },
+      {
+        "name": "category_id",
+        "type": "INT",
+        "nullable": false,
+        "default": null,
+        "keys": [],
+        "onUpdate": false
+      },
+      {
+        "name": "title",
+        "type": "VARCHAR(150)",
+        "nullable": false,
+        "default": null,
+        "keys": [],
+        "onUpdate": false
+      },
+      {
+        "name": "description",
+        "type": "TEXT",
+        "nullable": true,
+        "default": null,
+        "keys": [],
+        "onUpdate": false
+      },
+      {
+        "name": "amount",
+        "type": "DECIMAL(10,2)",
+        "nullable": false,
+        "default": null,
+        "keys": [],
+        "onUpdate": false
+      },
+      {
+        "name": "expense_date",
+        "type": "DATE",
+        "nullable": false,
+        "default": null,
+        "keys": [],
+        "onUpdate": false
+      },
+      {
+        "name": "image_filename",
+        "type": "VARCHAR(255)",
+        "nullable": true,
+        "default": null,
+        "keys": [],
+        "onUpdate": false
+      },
+      {
+        "name": "created_at",
+        "type": "TIMESTAMP",
+        "nullable": true,
+        "default": "CURRENT_TIMESTAMP",
+        "keys": [],
+        "onUpdate": false
+      },
+      {
+        "name": "updated_at",
+        "type": "TIMESTAMP",
+        "nullable": true,
+        "default": "CURRENT_TIMESTAMP",
+        "keys": [],
+        "onUpdate": true
+      }
+    ],
+    "links": [
+      {
+        "column": "user_id",
+        "table": "users",
+        "key": "id",
+        "onDelete": "CASCADE"
+      },
+      {
+        "column": "category_id",
+        "table": "categories",
+        "key": "id",
+        "onDelete": "RESTRICT"
+      }
+    ],
+    "indexes": [],
+    "engine": null
+  },
+  {
+    "name": "savings_goals",
+    "columns": [
+      {
+        "name": "id",
+        "type": "INT",
+        "nullable": false,
+        "default": null,
+        "keys": [
+          "PK",
+          "AI"
+        ],
+        "onUpdate": false
+      },
+      {
+        "name": "user_id",
+        "type": "INT",
+        "nullable": false,
+        "default": null,
+        "keys": [],
+        "onUpdate": false
+      },
+      {
+        "name": "title",
+        "type": "VARCHAR(150)",
+        "nullable": false,
+        "default": null,
+        "keys": [],
+        "onUpdate": false
+      },
+      {
+        "name": "description",
+        "type": "TEXT",
+        "nullable": true,
+        "default": null,
+        "keys": [],
+        "onUpdate": false
+      },
+      {
+        "name": "target_amount",
+        "type": "DECIMAL(10,2)",
+        "nullable": false,
+        "default": null,
+        "keys": [],
+        "onUpdate": false
+      },
+      {
+        "name": "target_date",
+        "type": "DATE",
+        "nullable": true,
+        "default": null,
+        "keys": [],
+        "onUpdate": false
+      },
+      {
+        "name": "status",
+        "type": "ENUM('active', 'completed', 'cleared')",
+        "nullable": true,
+        "default": "'active'",
+        "keys": [],
+        "onUpdate": false
+      },
+      {
+        "name": "created_at",
+        "type": "TIMESTAMP",
+        "nullable": true,
+        "default": "CURRENT_TIMESTAMP",
+        "keys": [],
+        "onUpdate": false
+      }
+    ],
+    "links": [
+      {
+        "column": "user_id",
+        "table": "users",
+        "key": "id",
+        "onDelete": "CASCADE"
+      }
+    ],
+    "indexes": [],
+    "engine": null
+  },
+  {
+    "name": "savings_allocations",
+    "columns": [
+      {
+        "name": "id",
+        "type": "INT",
+        "nullable": false,
+        "default": null,
+        "keys": [
+          "PK",
+          "AI"
+        ],
+        "onUpdate": false
+      },
+      {
+        "name": "goal_id",
+        "type": "INT",
+        "nullable": false,
+        "default": null,
+        "keys": [],
+        "onUpdate": false
+      },
+      {
+        "name": "amount",
+        "type": "DECIMAL(10,2)",
+        "nullable": false,
+        "default": null,
+        "keys": [],
+        "onUpdate": false
+      },
+      {
+        "name": "allocated_at",
+        "type": "TIMESTAMP",
+        "nullable": true,
+        "default": "CURRENT_TIMESTAMP",
+        "keys": [],
+        "onUpdate": false
+      }
+    ],
+    "links": [
+      {
+        "column": "goal_id",
+        "table": "savings_goals",
+        "key": "id",
+        "onDelete": "CASCADE"
+      }
+    ],
+    "indexes": [],
+    "engine": null
+  },
+  {
+    "name": "refresh_tokens",
+    "columns": [
+      {
+        "name": "token_hash",
+        "type": "BINARY(32)",
+        "nullable": false,
+        "default": null,
+        "keys": [
+          "PK"
+        ],
+        "onUpdate": false
+      },
+      {
+        "name": "user_id",
+        "type": "INT",
+        "nullable": false,
+        "default": null,
+        "keys": [],
+        "onUpdate": false
+      },
+      {
+        "name": "expires_at",
+        "type": "DATETIME",
+        "nullable": false,
+        "default": null,
+        "keys": [],
+        "onUpdate": false
+      }
+    ],
+    "links": [
+      {
+        "column": "user_id",
+        "table": "users",
+        "key": "id",
+        "onDelete": "CASCADE"
+      }
+    ],
+    "indexes": [],
+    "engine": "InnoDB"
+  },
+  {
+    "name": "revoked_access_tokens",
+    "columns": [
+      {
+        "name": "token_hash",
+        "type": "BINARY(32)",
+        "nullable": false,
+        "default": null,
+        "keys": [
+          "PK"
+        ],
+        "onUpdate": false
+      },
+      {
+        "name": "user_id",
+        "type": "INT",
+        "nullable": false,
+        "default": null,
+        "keys": [],
+        "onUpdate": false
+      },
+      {
+        "name": "expires_at",
+        "type": "DATETIME",
+        "nullable": false,
+        "default": null,
+        "keys": [],
+        "onUpdate": false
+      }
+    ],
+    "links": [
+      {
+        "column": "user_id",
+        "table": "users",
+        "key": "id",
+        "onDelete": "CASCADE"
+      }
+    ],
+    "indexes": [
+      "idx_revoked_access_tokens_expires_at (expires_at)"
+    ],
+    "engine": "InnoDB"
+  }
+]
