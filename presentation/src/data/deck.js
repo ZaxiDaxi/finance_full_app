@@ -92,7 +92,7 @@ const mainSlides = [
     "Challenges, Future Improvements & Conclusion",
     3,
     "0:25",
-    "Explain why the team needed one shared database. Describe the proposed admin role for viewing registered accounts.",
+    "Share how separate local databases caused out-of-sync tables and test data until switching to a shared free cloud database, and why a future admin page helps manage users and default categories.",
   ],
 ].map(([Component, title, section, time, notes], index) => ({
   topic: index + 1,

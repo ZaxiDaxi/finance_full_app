@@ -434,13 +434,15 @@ export function Conclusion() {
     <>
       <Heading kicker="Conclusion" title="What we learned building MoneyWise" />
       <div className="cols">
-        <Line title="Finding a shared database">
-          One of our hardest tasks was finding a free cloud server where
-          everyone on the team could work with the same MySQL database.
+        <Line title="Moving from local to cloud database">
+          At first, we each used a local database on our own laptop, which made
+          teamwork hard because table changes and test data didn’t sync across
+          the team—until we found a free cloud database we could share together.
         </Line>
-        <Line title="Giving admins a separate role">
-          We plan to add roles for users and admins. Only admins should be able
-          to view the full list of people registered on MoneyWise.
+        <Line title="Adding an admin page next">
+          We didn’t include an admin page yet. Adding one next would let admins
+          manage user accounts, maintain shared default categories, and handle
+          support issues while keeping personal finances private.
         </Line>
       </div>
       <p className="quote mt-10">
