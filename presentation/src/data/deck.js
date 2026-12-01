@@ -78,7 +78,7 @@ const mainSlides = [
     "Available Balance Calculation & Business Rules",
     2,
     "1:00",
-    "Read the formula aloud. Goal creation alone does not reserve money. A completed goal stays in the SQL sum until released.",
+    "Walk through $1,000 income minus $300 expenses minus $200 saved = $500 left to spend. Emphasize that creating a goal is free, only added money lowers your cash, and finished goals keep money set aside until you confirm deleting them.",
   ],
   [
     Demo,

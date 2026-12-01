@@ -397,17 +397,17 @@ export function Balance() {
         ))}
       </div>
       <div className="mt-8 grid grid-cols-3 gap-9">
-        <Line title="Aggregate the ledger">
-          SQL sums the user’s incomes and expenses, then joins allocations to
-          their goals. Empty totals default to zero.
+        <Line title="Add everything up">
+          MoneyWise automatically totals your income, expenses, and saved
+          money—starting cleanly at $0 for new accounts.
         </Line>
-        <Line title="Reserve each contribution">
-          A goal’s target alone costs nothing. Its allocations reduce available
-          funds, and each new allocation must fit the remaining balance.
+        <Line title="Setting a goal is free">
+          Creating a goal doesn’t take any cash yet. Your spendable balance only
+          goes down when you actually put money into it.
         </Line>
-        <Line title="Release explicitly">
-          The query excludes cleared goals. Completed goals still count.
-          Deleting a funded goal requires confirmation to release its savings.
+        <Line title="Saved money stays set aside">
+          Even after you finish a goal, that money stays locked so you don’t
+          spend it by accident—until you confirm deleting the goal.
         </Line>
       </div>
     </>
