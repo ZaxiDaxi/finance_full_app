@@ -206,15 +206,6 @@ td code {
 .compact-flow aside.aside-fail {
   @apply font-semibold text-rose-300;
 }
-.savings-code .codebox {
-  @apply p-4;
-}
-.savings-code .codebox .eyebrow {
-  @apply pb-2.5;
-}
-.savings-code .codebox pre {
-  @apply text-[16.5px] leading-[1.34];
-}
 dialog {
   inset: 0;
   margin: auto;

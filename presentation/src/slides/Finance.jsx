@@ -14,7 +14,7 @@ const allocationCases = [
     status: "active",
     outcome: "ready",
     bridgeTop: "contribution",
-    bridgeSub: "1 SQL tx · FOR UPDATE",
+    bridgeSub: "",
   },
   {
     id: "partial",
@@ -146,19 +146,8 @@ export function Savings() {
                 : "border-cyan-300/30 bg-cyan-300/[.04]")
             }
           >
-            <div className="flex items-center justify-between font-mono text-[12px]">
-              <span className="uppercase tracking-wider text-cyan-300">
-                Available balance
-              </span>
-              <span
-                className={
-                  active.outcome === "limit2"
-                    ? "text-rose-300 font-semibold"
-                    : "text-muted"
-                }
-              >
-                Limit 2 cap
-              </span>
+            <div className="font-mono text-[12px] uppercase tracking-wider text-cyan-300">
+              Available balance
             </div>
             <div className="mt-1 flex items-baseline gap-2">
               {active.added > 0 ? (
@@ -236,18 +225,20 @@ export function Savings() {
                 </>
               )}
             </svg>
-            <div
-              className={
-                "text-[12px] " +
-                (isRollback
-                  ? "text-amber-200"
-                  : isCommitted
-                    ? "text-mint"
-                    : "text-muted")
-              }
-            >
-              {active.bridgeSub}
-            </div>
+            {active.bridgeSub && (
+              <div
+                className={
+                  "text-[12px] " +
+                  (isRollback
+                    ? "text-amber-200"
+                    : isCommitted
+                      ? "text-mint"
+                      : "text-muted")
+                }
+              >
+                {active.bridgeSub}
+              </div>
+            )}
           </div>
 
           <div
@@ -349,11 +340,7 @@ export function Savings() {
           </div>
         </div>
 
-        <div
-          className={
-            "savings-code " + (active.outcome === "limit2" ? "error" : "")
-          }
-        >
+        <div className={active.outcome === "limit2" ? "error" : ""}>
           <Code label="saving-goalController.js · updateSavingGoal">{`const balance = await readBalance(connection, userId);
 if (allocation_amount > Number(balance.available_balance)) {
   await connection.rollback();
@@ -361,28 +348,6 @@ if (allocation_amount > Number(balance.available_balance)) {
     error: 'Allocation exceeds available balance'
   });
 }`}</Code>
-          <div className="mt-3 border-t border-line pt-2.5">
-            <div className="flex items-center justify-between gap-3">
-              <h3>Completion is exact</h3>
-              <span
-                className={
-                  "rounded border px-2 py-0.5 font-mono text-[13px] " +
-                  (active.outcome === "complete"
-                    ? "border-mint bg-mint/15 text-mint"
-                    : "border-line text-muted")
-                }
-              >
-                cents === remainingCents → completed
-              </span>
-            </div>
-            <p className="mt-1 text-[17.5px] leading-snug text-muted">
-              The controller compares integer cents (<code>30000 === 30000</code>
-              ) to avoid float rounding bugs, marking the goal{" "}
-              <code className="text-mint">completed</code> when a{" "}
-              <strong className="font-medium text-white">$300</strong>{" "}
-              contribution fills the remaining target.
-            </p>
-          </div>
         </div>
       </div>
     </div>
