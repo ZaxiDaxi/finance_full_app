@@ -175,6 +175,46 @@ td code {
 .flow aside {
   @apply float-right border-l border-line pl-2 text-amber-200;
 }
+.savings-slide > header {
+  @apply mb-5;
+}
+.compact-flow > div {
+  @apply px-3.5 py-1.5 text-[18px] leading-snug;
+}
+.compact-flow i,
+.compact-flow aside {
+  @apply py-0.5 text-[15px] leading-tight;
+}
+.compact-flow > div.step-limit1 {
+  @apply border-amber-300/45 bg-amber-300/[.05];
+}
+.compact-flow > div.step-limit2 {
+  @apply border-cyan-300/45 bg-cyan-300/[.05];
+}
+.compact-flow > div.step-pass {
+  @apply border-mint/40 bg-mint/[.05];
+}
+.compact-flow > div.step-fail {
+  @apply border-rose-400/75 bg-rose-400/15 text-rose-100;
+}
+.compact-flow > div.step-commit {
+  @apply border-mint bg-mint/15 font-medium text-mint;
+}
+.compact-flow > div.step-dim {
+  @apply opacity-45;
+}
+.compact-flow aside.aside-fail {
+  @apply font-semibold text-rose-300;
+}
+.savings-code .codebox {
+  @apply p-4;
+}
+.savings-code .codebox .eyebrow {
+  @apply pb-2.5;
+}
+.savings-code .codebox pre {
+  @apply text-[16.5px] leading-[1.34];
+}
 dialog {
   inset: 0;
   margin: auto;

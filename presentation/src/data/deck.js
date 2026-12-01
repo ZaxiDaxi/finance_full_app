@@ -76,7 +76,7 @@ const mainSlides = [
     "Savings Goals & Fund Allocation Logic",
     2,
     "1:15",
-    "Start with a $500 target and $200 reserved. Compare the next contribution with the $300 gap first, then with spendable cash. Explain rollback and commit.",
+    "Trace a $500 goal with $200 reserved ($300 remaining gap) inside one transaction: (1) validate positive 2-decimal amount, (2) lock user row and load goal, (3) Limit 1: active and ≤ $300 gap or 400 rollback, (4) Limit 2: readBalance check ≤ available_balance or 400 rollback, (5) insert allocation, compare integer cents to mark completed on exact fill, and commit.",
   ],
   [
     Balance,
