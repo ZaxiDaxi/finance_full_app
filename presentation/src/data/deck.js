@@ -1,9 +1,4 @@
-import {
-  FullER,
-  ApiReference,
-  AccessDetail,
-  Release,
-} from "../slides/Reference";
+import { FullER, ApiReference, AccessDetail } from "../slides/Reference";
 import { modules } from "./api";
 import { Title, Problem, Features, Technology } from "../slides/Intro";
 import { Architecture, Database, Auth, Api } from "../slides/Engineering";
@@ -153,13 +148,6 @@ export const slides = [
   ),
   ...modules.map((m, i) =>
     ref(8, i + 2, ApiReference, m.title, m.caption, { module: m }, "0:30"),
-  ),
-  ref(
-    9,
-    2,
-    Release,
-    "Release and deletion",
-    "Contrast the 409 confirmation response with a confirmed deletion. The cascade changes the next computed balance.",
   ),
 ].sort((a, b) => a.topic - b.topic || a.part - b.part);
 export const topicCode = (s) => String(s.topic).padStart(2, "0") + "." + s.part;
